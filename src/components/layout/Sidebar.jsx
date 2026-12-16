@@ -337,10 +337,8 @@ export default function Sidebar() {
         {/* Top Header with Brand */}
         <div className="py-4 px-4 sm:py-5 sm:px-5 flex items-center justify-between border-b border-slate-800 bg-slate-950 shrink-0">
           <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-950/50 shrink-0">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-              </svg>
+            <div className="w-12 h-10 sm:w-14 sm:h-11 rounded-xl overflow-hidden bg-white flex items-center justify-center shadow-lg shadow-indigo-950/50 shrink-0 border border-slate-700/60">
+              <img src="/logo.png" alt="SmartDepot Control Logo" className="w-full h-full object-cover" />
             </div>
             <div>
               <h2 className="text-base font-bold text-white tracking-wide leading-tight">SMARTDEPOT CONTROL</h2>
