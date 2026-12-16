@@ -547,22 +547,12 @@ export default function Dashboard() {
             </span>
             <span className="text-slate-300 hidden sm:inline">|</span>
             <span className="text-xs sm:text-sm text-slate-500 font-medium">
-              Central Logistics Hub &bull; Sector 4
+              Army Supply Depot Lucknow
             </span>
           </div>
           <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
             Welcome Back, {displayName}
           </h2>
-          <p className="text-xs sm:text-sm lg:text-base text-slate-500 mt-1.5 leading-relaxed">
-            Here is your daily operational summary across all warehouse zones and logistics bays.
-          </p>
-        </div>
-
-        <div className="hidden sm:flex items-center gap-3 shrink-0">
-          <div className="text-right px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200">
-            <p className="text-xs uppercase tracking-wider font-bold text-slate-400">Terminal Status</p>
-            <p className="text-sm font-extrabold text-emerald-600 font-mono mt-0.5">ONLINE &bull; READY</p>
-          </div>
         </div>
       </div>
 
