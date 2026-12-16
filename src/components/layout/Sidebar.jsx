@@ -343,8 +343,7 @@ export default function Sidebar() {
               </svg>
             </div>
             <div>
-              <h2 className="text-base font-bold text-white tracking-wide leading-tight">WAREHOUSE</h2>
-              <p className="text-xs font-semibold text-indigo-400 tracking-wider uppercase mt-0.5">OPERATIONS</p>
+              <h2 className="text-base font-bold text-white tracking-wide leading-tight">SMARTDEPOT CONTROL</h2>
             </div>
           </div>
 

@@ -1240,7 +1240,7 @@ export default function GatePass() {
                 </div>
                 <div>
                   <h3 className="font-extrabold text-base tracking-wide text-white">
-                    WAREHOUSE OPERATIONS
+                    SMARTDEPOT CONTROL
                   </h3>
                   <p className="text-xs text-indigo-300 font-semibold tracking-wider uppercase">
                     Official Outward Gate Pass Slip

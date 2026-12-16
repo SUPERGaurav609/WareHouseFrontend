@@ -960,7 +960,7 @@ export default function ExpiryManagement() {
             <div id="printable-expiry-batch-slip" className="printable-area border border-slate-300 rounded-xl p-5 bg-white space-y-4 text-xs">
               <div className="flex items-start justify-between border-b pb-3 border-slate-200 gap-3">
                 <div>
-                  <h2 className="text-sm font-black text-slate-900 uppercase">CENTRAL WAREHOUSE OPERATIONS</h2>
+                  <h2 className="text-sm font-black text-slate-900 uppercase">SMARTDEPOT CONTROL</h2>
                   <p className="text-[11px] text-slate-500">Stock Expiry Risk &amp; Quarantine Audit Voucher</p>
                   <p className="text-[10px] text-slate-400 font-mono mt-0.5">Voucher: EXP-AUD-{showDetailModal.batchNo}</p>
                 </div>

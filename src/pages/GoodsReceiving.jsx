@@ -3019,7 +3019,7 @@ export default function GoodsReceiving() {
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <div>
                   <span className="text-[10px] uppercase font-bold text-indigo-600 tracking-wider block">
-                    WAREHOUSE OPERATIONS
+                    SMARTDEPOT CONTROL
                   </span>
                   <h4 className="text-base font-extrabold text-slate-900 tracking-tight">
                     GOODS RECEIVING NOTE (GRN)
