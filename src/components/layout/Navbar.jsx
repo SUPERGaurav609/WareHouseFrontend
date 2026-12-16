@@ -49,7 +49,7 @@ export default function Navbar() {
         <div className="min-w-0">
           <h1 className="text-sm sm:text-lg font-bold tracking-tight text-slate-900 truncate flex items-center gap-2">
             <span className="sm:hidden font-bold">Warehouse MS</span>
-            <span className="hidden sm:inline font-bold">Warehouse Management System</span>
+            <span className="hidden sm:inline font-bold">SmartDepot Control</span>
           </h1>
           <p className="text-[11px] text-slate-500 font-medium hidden sm:block">
             Central Logistics & Inventory Operations

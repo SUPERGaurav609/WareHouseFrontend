@@ -532,7 +532,7 @@ export default function Sidebar() {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-100">Confirm Session Logout</h3>
-                <p className="text-[11px] text-slate-400">Warehouse Management Console</p>
+                <p className="text-[11px] text-slate-400">SmartDepot Control Console</p>
               </div>
             </div>
 

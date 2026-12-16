@@ -133,11 +133,11 @@ export default function LoginPage({ onLoginSuccess }) {
           <div className="w-24 h-18 rounded-xl overflow-hidden mx-auto mb-3 shadow-md border border-slate-200 bg-white flex items-center justify-center">
             <img
               src="/logo.png"
-              alt="Warehouse Management Logo"
+              alt="SmartDepot Control Logo"
               className="w-full h-full object-cover"
             />
           </div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Warehouse Management</h1>
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">SmartDepot Control</h1>
           <p className="text-sm text-slate-500 mt-1">Sign in with your PIN to continue</p>
         </div>
 
@@ -206,7 +206,7 @@ export default function LoginPage({ onLoginSuccess }) {
         {/* Card Footer */}
         <div className="px-5 py-3 border-t border-slate-100 text-center">
           <p className="text-[11px] text-slate-400">
-            Warehouse Management System &nbsp;·&nbsp; v1.0.0
+            SmartDepot Control &nbsp;·&nbsp; v1.0.0
           </p>
         </div>
       </div>

@@ -16,7 +16,7 @@ export default function Settings() {
 
   // General Settings Form state
   const [generalSettings, setGeneralSettings] = useState({
-    systemName: 'Warehouse Management System',
+    systemName: 'SmartDepot Control',
     organization: 'Central Warehouse Logistics & Supply Chain',
     timezone: 'Asia/Kolkata (GMT +05:30)',
     dateFormat: 'DD MMM YYYY (16 Sep 2026)',
@@ -93,7 +93,7 @@ export default function Settings() {
         if (data) {
           if (data.systemName) {
             setGeneralSettings({
-              systemName: data.systemName || 'Warehouse Management System',
+              systemName: data.systemName || 'SmartDepot Control',
               organization: data.organization || 'Central Warehouse Logistics & Supply Chain',
               timezone: data.timezone || 'Asia/Kolkata (GMT +05:30)',
               dateFormat: data.dateFormat || 'DD MMM YYYY (16 Sep 2026)',
@@ -322,7 +322,7 @@ export default function Settings() {
       <div className="relative rounded-xl overflow-hidden shadow-md border border-slate-200/80 bg-slate-900 h-28 sm:h-32">
         <img
           src="/border.png"
-          alt="Warehouse Management Operations"
+          alt="SmartDepot Control Operations"
           className="w-full h-full object-cover object-center opacity-90"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-black/20 to-black/60" />
