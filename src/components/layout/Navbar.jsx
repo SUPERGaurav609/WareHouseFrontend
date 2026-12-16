@@ -23,6 +23,7 @@ export default function Navbar() {
   const formattedTime = currentTime.toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit',
+    second: '2-digit',
     hour12: true,
   })
 
@@ -48,12 +49,9 @@ export default function Navbar() {
 
         <div className="min-w-0">
           <h1 className="text-sm sm:text-lg font-bold tracking-tight text-slate-900 truncate flex items-center gap-2">
-            <span className="sm:hidden font-bold">Warehouse MS</span>
+            <span className="sm:hidden font-bold">SmartDepot Control</span>
             <span className="hidden sm:inline font-bold">SmartDepot Control</span>
           </h1>
-          <p className="text-[11px] text-slate-500 font-medium hidden sm:block">
-            Central Logistics & Inventory Operations
-          </p>
         </div>
       </div>
 
@@ -70,13 +68,13 @@ export default function Navbar() {
         {/* User badge */}
         <div className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
           <div className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold">
-            {(!user?.name || /admin/i.test(user.name)) ? 'W' : user.name.charAt(0)}
+            {(!user?.name || /admin/i.test(user.name)) ? 'S' : user.name.charAt(0)}
           </div>
           <div className="text-left leading-none">
             <p className="text-xs font-semibold text-slate-800">
-              {(!user?.name || /admin/i.test(user.name)) ? 'Warehouse Manager' : user.name}
+              {(!user?.name || /admin/i.test(user.name)) ? 'Software Admin' : user.name}
             </p>
-            <p className="text-[10px] text-slate-500">{user?.role || 'Operations Manager'}</p>
+            <p className="text-[10px] text-slate-500">{user?.role && !/operations/i.test(user.role) ? user.role : 'Administrator'}</p>
           </div>
         </div>
 
