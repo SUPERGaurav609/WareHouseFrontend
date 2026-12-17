@@ -177,7 +177,7 @@ export default function LabelGeneration() {
     return null
   }, [selectedProductSku, products, selectedGrnObject, selectedBatchNo])
 
-  // Dropdown Options: Strictly filtered to the selected GRN's SKUs
+  // Dropdown Options: Strictly filtered to the selected GRN's SKUs (empty until GRN is selected)
   const productOptions = useMemo(() => {
     if (selectedGrnObject && selectedGrnObject.materials && selectedGrnObject.materials.length > 0) {
       return selectedGrnObject.materials.map((mat, idx) => {
@@ -188,14 +188,6 @@ export default function LabelGeneration() {
           sublabel: `GRN Item #${idx + 1} • Inward Qty: ${mat.packageQty || 1} ${mat.outerPackaging || 'Bags'} • Batch: ${mat.batchNo || 'N/A'} • Exp: ${mat.expiryDate || 'N/A'}`,
         }
       })
-    }
-
-    if (products.length > 0) {
-      return products.map((p) => ({
-        value: p.sku,
-        label: `${p.name} (${p.sku})`,
-        sublabel: `${p.category} • 1 ${p.outerPackaging} = ${p.packSize} ${p.baseUnit}`,
-      }))
     }
     return []
   }, [products, selectedGrnObject])
@@ -210,8 +202,8 @@ export default function LabelGeneration() {
     }
 
     const qrPayload = isLocation
-      ? `=== CENTRAL WAREHOUSE LOCATION TAG ===\nLocation: ${rackBinCode || 'SH01-RK01-R1-C1'}\nStorage Zone: ${selectedZone}\nInfo: ${additionalInfo || 'Warehouse Storage Cell'}`
-      : `=== CENTRAL WAREHOUSE WMS ===\nProduct: ${activeProduct?.name || ''}\nSKU: ${activeProduct?.sku || ''}\nBatch No: ${selectedBatchNo || activeProduct?.batchNo || 'N/A'}\nGRN No: ${selectedGrnNo || 'N/A'}\nQuantity: ${quantity} ${activeProduct?.outerPackaging || 'Units'}\nStorage Zone: ${storageLocation || activeProduct?.storageZone || ''}\nMfg Date: ${mfgDate}\nExpiry Date: ${expDate}\nShelf Life: ${getEslInfo({ productName: activeProduct?.name, expiryDate: expDate }).eslText}\nStatus: VERIFIED INWARD STOCK`
+      ? `=== SMARTDEPOT CONTROL LOCATION TAG ===\nLocation: ${rackBinCode || 'SH01-RK01-R1-C1'}\nStorage Zone: ${selectedZone}\nInfo: ${additionalInfo || 'Warehouse Storage Cell'}`
+      : `=== SMARTDEPOT CONTROL WMS ===\nProduct: ${activeProduct?.name || ''}\nSKU: ${activeProduct?.sku || ''}\nBatch No: ${selectedBatchNo || activeProduct?.batchNo || 'N/A'}\nGRN No: ${selectedGrnNo || 'N/A'}\nQuantity: ${quantity} ${activeProduct?.outerPackaging || 'Units'}\nStorage Zone: ${storageLocation || activeProduct?.storageZone || ''}\nMfg Date: ${mfgDate}\nExpiry Date: ${expDate}\nShelf Life: ${getEslInfo({ productName: activeProduct?.name, expiryDate: expDate }).eslText}\nStatus: VERIFIED INWARD STOCK`
 
     QRCode.toDataURL(qrPayload, {
       width: 260,
@@ -271,6 +263,7 @@ export default function LabelGeneration() {
     expDate,
     storageLocation,
     selectedGrnNo,
+    includeBarcode,
   ])
 
   // GRN Auto-Fill Handler: loads GRN and locks SKU list to that GRN's items
@@ -291,9 +284,8 @@ export default function LabelGeneration() {
       if (grn.shade) setStorageLocation(grn.shade)
       triggerToast(`Loaded GRN ${grn.grnNo} — SKU list filtered to this GRN's items!`)
     } else {
-      if (products.length > 0) {
-        setSelectedProductSku(products[0].sku)
-      }
+      setSelectedProductSku('')
+      setStorageLocation('')
     }
   }
 
@@ -328,10 +320,8 @@ export default function LabelGeneration() {
     setSelectedGrnNo('')
     setSelectedGrnObject(null)
     setSelectedItemIndex(0)
-    if (products.length > 0) {
-      setSelectedProductSku(products[0].sku)
-      setStorageLocation(products[0].storageZone || 'Shed 1')
-    }
+    setSelectedProductSku('')
+    setStorageLocation('')
     setLabelFormat('Product + Batch Barcode')
     setLabelSize('4" x 4" (100mm x 100mm)')
     setQuantity('10')
@@ -440,22 +430,26 @@ export default function LabelGeneration() {
             html, body {
               margin: 0 !important;
               padding: 0 !important;
+              width: 100% !important;
+              height: 100% !important;
               background: #ffffff !important;
             }
             .printable-multi-grid {
               display: block !important;
+              margin: 0 !important;
+              padding: 0 !important;
             }
             .printable-sticker-card {
-              width: 3.82in !important;
-              height: 3.82in !important;
-              max-width: 3.82in !important;
-              max-height: 3.82in !important;
-              margin: 0 auto 0 auto !important;
+              width: 4in !important;
+              height: 4in !important;
+              max-width: 4in !important;
+              max-height: 4in !important;
+              margin: 0 !important;
               page-break-after: always !important;
               break-after: page !important;
               box-sizing: border-box !important;
               border: 2px solid #000000 !important;
-              border-radius: 8px !important;
+              border-radius: 6px !important;
               padding: 12px 14px !important;
               display: flex !important;
               flex-direction: column !important;
@@ -495,12 +489,7 @@ export default function LabelGeneration() {
   }
 
   const labelSizeOptions = [
-    { value: '4" x 4" (100mm x 100mm)', label: '4" × 4" (100mm × 100mm - Standard Thermal Warehouse Tag)' },
-    { value: '4" x 6" (100mm x 150mm)', label: '4" × 6" (100mm × 150mm - Standard Shipping Label)' },
-    { value: '60mm x 40mm', label: '60mm × 40mm (Standard Bag/Box Sticker)' },
-    { value: '50mm x 30mm', label: '50mm × 30mm (Compact Item Tag)' },
-    { value: '100mm x 50mm', label: '100mm × 50mm (Master Carton / Pallet)' },
-    { value: '75mm x 50mm', label: '75mm × 50mm (Aisle & Storage Rack)' },
+    { value: '4" x 4" (100mm x 100mm)', label: '4" × 4" (100mm × 100mm)' },
   ]
 
   const labelFormatOptions = [
@@ -763,27 +752,15 @@ export default function LabelGeneration() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Tag Size</label>
-                    <CustomSelect
-                      value={labelSize}
-                      onChange={setLabelSize}
-                      options={labelSizeOptions}
-                      zIndexClass="z-20"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Tags to Print</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={quantity}
-                      onChange={(e) => setQuantity(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Tags to Print</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
+                  />
                 </div>
 
                 <div>
@@ -810,84 +787,67 @@ export default function LabelGeneration() {
                         <span className="text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-200">
                           Filtered by {selectedGrnNo} ({productOptions.length} Items)
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedGrnNo('')
-                            setSelectedGrnObject(null)
-                            triggerToast('Showing all catalog products')
-                          }}
-                          className="text-[10px] font-semibold text-slate-400 hover:text-rose-600 underline cursor-pointer"
-                        >
-                          Show All
-                        </button>
                       </div>
                     )}
                   </div>
-                  <CustomSelect
-                    value={selectedProductSku}
-                    onChange={(val) => {
-                      setSelectedProductSku(val)
-                      // Auto-fill from GRN material details
-                      if (selectedGrnObject && selectedGrnObject.materials) {
-                        const idx = selectedGrnObject.materials.findIndex((m) => m.sku === val)
-                        if (idx !== -1) {
-                          const mat = selectedGrnObject.materials[idx]
-                          setSelectedItemIndex(idx)
-                          if (mat.packageQty) setQuantity(String(mat.packageQty))
-                          if (mat.mfgDate) setMfgDate(mat.mfgDate)
-                          if (mat.expiryDate) setExpDate(mat.expiryDate)
+                  {selectedGrnObject ? (
+                    <CustomSelect
+                      value={selectedProductSku}
+                      onChange={(val) => {
+                        setSelectedProductSku(val)
+                        // Auto-fill from GRN material details
+                        if (selectedGrnObject && selectedGrnObject.materials) {
+                          const idx = selectedGrnObject.materials.findIndex((m) => m.sku === val)
+                          if (idx !== -1) {
+                            const mat = selectedGrnObject.materials[idx]
+                            setSelectedItemIndex(idx)
+                            if (mat.packageQty) setQuantity(String(mat.packageQty))
+                            if (mat.mfgDate) setMfgDate(mat.mfgDate)
+                            if (mat.expiryDate) setExpDate(mat.expiryDate)
+                          }
                         }
-                      }
-                      const found = products.find((p) => p.sku === val)
-                      if (found) {
-                        setStorageLocation(selectedGrnObject?.shade || found.storageZone || 'Shed 1')
-                      }
-                    }}
-                    options={productOptions}
-                    zIndexClass="z-40"
-                  />
+                        const found = products.find((p) => p.sku === val)
+                        if (found) {
+                          setStorageLocation(selectedGrnObject?.shade || found.storageZone || 'Shed 1')
+                        }
+                      }}
+                      options={productOptions}
+                      zIndexClass="z-40"
+                    />
+                  ) : (
+                    <div className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-500 cursor-not-allowed">
+                      -- Please select a GRN first to select Product --
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1 font-medium px-1">
                     <span>Category: <strong>{activeProduct?.category || 'General'}</strong></span>
                     <span className="text-indigo-600 font-semibold">1 {activeProduct?.outerPackaging || 'Unit'} = {activeProduct?.packSize || 1} {activeProduct?.baseUnit || ''}</span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Label Size</label>
-                    <CustomSelect
-                      value={labelSize}
-                      onChange={setLabelSize}
-                      options={labelSizeOptions}
-                      zIndexClass="z-20"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-bold text-slate-700">Quantity of Stickers</label>
-                      <div className="flex items-center gap-1">
-                        {[1, 5, 10, 50, 100].map((q) => (
-                          <button
-                            key={q}
-                            type="button"
-                            onClick={() => setQuantity(String(q))}
-                            className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
-                          >
-                            {q}
-                          </button>
-                        ))}
-                      </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-slate-700">Quantity of Stickers</label>
+                    <div className="flex items-center gap-1">
+                      {[1, 5, 10, 50, 100].map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => setQuantity(String(q))}
+                          className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+                        >
+                          {q}
+                        </button>
+                      ))}
                     </div>
-                    <input
-                      type="number"
-                      min="1"
-                      value={quantity}
-                      onChange={(e) => setQuantity(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
-                    />
                   </div>
+                  <input
+                    type="number"
+                    min="1"
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -897,8 +857,14 @@ export default function LabelGeneration() {
                       type="text"
                       value={storageLocation}
                       onChange={(e) => setStorageLocation(e.target.value)}
+                      readOnly={Boolean(selectedGrnObject)}
+                      disabled={Boolean(selectedGrnObject)}
                       placeholder="Shed 1 (General)"
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
+                      className={`w-full border border-slate-200 rounded-xl px-3.5 py-2 text-xs ${
+                        selectedGrnObject
+                          ? 'bg-slate-100 text-slate-600 cursor-not-allowed'
+                          : 'bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white'
+                      }`}
                     />
                   </div>
 
@@ -910,7 +876,13 @@ export default function LabelGeneration() {
                       type="date"
                       value={mfgDate}
                       onChange={(e) => setMfgDate(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
+                      readOnly={Boolean(selectedGrnObject)}
+                      disabled={Boolean(selectedGrnObject)}
+                      className={`w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold ${
+                        selectedGrnObject
+                          ? 'bg-slate-100 text-slate-600 cursor-not-allowed'
+                          : 'bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white'
+                      }`}
                     />
                   </div>
 
@@ -922,20 +894,15 @@ export default function LabelGeneration() {
                       type="date"
                       value={expDate}
                       onChange={(e) => setExpDate(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
+                      readOnly={Boolean(selectedGrnObject)}
+                      disabled={Boolean(selectedGrnObject)}
+                      className={`w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold ${
+                        selectedGrnObject
+                          ? 'bg-slate-100 text-slate-600 cursor-not-allowed'
+                          : 'bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white'
+                      }`}
                     />
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Handling Notes / Instructions</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Keep Dry • Store in Cool Dry Place"
-                    value={additionalInfo}
-                    onChange={(e) => setAdditionalInfo(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
-                  />
                 </div>
               </div>
             )}
@@ -1025,12 +992,10 @@ export default function LabelGeneration() {
                   <div className="flex flex-col justify-between h-full space-y-3">
                     <div className="flex items-center justify-between border-b pb-2 border-slate-900">
                       <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                          WH
-                        </div>
+                        <img src="/logo.png" alt="SmartDepot Control Logo" className="w-8 h-8 rounded object-cover border border-slate-300 shrink-0" />
                         <div>
-                          <h3 className="font-bold text-slate-900 text-xs tracking-wider uppercase">CENTRAL WAREHOUSE</h3>
-                          <p className="text-[9px] font-semibold text-slate-500">BIN &amp; RACK LOCATOR TAG</p>
+                          <h3 className="font-bold text-slate-900 text-xs tracking-wider uppercase">SMARTDEPOT CONTROL</h3>
+                          <p className="text-[9px] font-semibold text-slate-500">ARMY SUPPLY DEPOT LUCKNOW</p>
                         </div>
                       </div>
                       <span className="text-[10px] font-mono font-bold bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded border border-slate-200">
@@ -1068,13 +1033,15 @@ export default function LabelGeneration() {
                     <div className="flex items-start justify-between border-b pb-2 border-slate-900">
                       {includeLogo ? (
                         <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                            WH
-                          </div>
+                          <img
+                            src="/logo.png"
+                            alt="SmartDepot Control Logo"
+                            className="w-8 h-8 rounded object-cover border border-slate-300 shrink-0"
+                          />
                           <div>
-                            <h3 className="font-bold text-slate-900 text-xs tracking-wider uppercase">CENTRAL WAREHOUSE</h3>
+                            <h3 className="font-bold text-slate-900 text-xs tracking-wider uppercase">SMARTDEPOT CONTROL</h3>
                             <p className="text-[8px] font-semibold text-slate-500 uppercase tracking-wider">
-                              INVENTORY &amp; COMMODITY TAG
+                              ARMY SUPPLY DEPOT LUCKNOW
                             </p>
                           </div>
                         </div>
@@ -1126,16 +1093,10 @@ export default function LabelGeneration() {
                         <span className="text-slate-500 font-sans">Pack Qty:</span>
                         <span className="font-bold">{quantity} {activeProduct?.outerPackaging || 'Units'}</span>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-500 font-sans">Assigned Zone:</span>
-                        <span className="font-bold text-emerald-800">{storageLocation || activeProduct?.storageZone}</span>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500 font-sans shrink-0">Assigned Zone:</span>
+                        <span className="font-bold text-emerald-800 text-right">{storageLocation || activeProduct?.storageZone}</span>
                       </div>
-                      {additionalInfo && (
-                        <div className="flex justify-between pt-1 border-t border-slate-300 text-slate-700 font-sans font-medium text-[9px]">
-                          <span>Note:</span>
-                          <span className="truncate ml-2">{additionalInfo}</span>
-                        </div>
-                      )}
                     </div>
 
                     {includeBarcode && (
@@ -1234,13 +1195,15 @@ export default function LabelGeneration() {
                   <div className="flex items-start justify-between border-b pb-1.5 border-slate-900">
                     {includeLogo ? (
                       <div className="flex items-center gap-1.5">
-                        <div className="w-7 h-7 rounded bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                          WH
-                        </div>
+                        <img
+                          src="/logo.png"
+                          alt="SmartDepot Control Logo"
+                          className="w-7 h-7 rounded object-cover border border-slate-300 shrink-0"
+                        />
                         <div>
-                          <h3 className="font-bold text-slate-900 text-[11px] tracking-wider uppercase">CENTRAL WAREHOUSE</h3>
+                          <h3 className="font-bold text-slate-900 text-[11px] tracking-wider uppercase">SMARTDEPOT CONTROL</h3>
                           <p className="text-[7px] font-semibold text-slate-500 uppercase tracking-wider">
-                            INVENTORY &amp; COMMODITY TAG
+                            ARMY SUPPLY DEPOT LUCKNOW
                           </p>
                         </div>
                       </div>
@@ -1297,16 +1260,10 @@ export default function LabelGeneration() {
                       <span className="text-slate-500 font-sans">Pack Qty:</span>
                       <span className="font-bold">{item.packQty} {item.outerPackaging}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500 font-sans">Assigned Zone:</span>
-                      <span className="font-bold text-emerald-800 truncate max-w-[140px]">{item.storageZone}</span>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500 font-sans shrink-0">Assigned Zone:</span>
+                      <span className="font-bold text-emerald-800 text-right">{item.storageZone}</span>
                     </div>
-                    {item.notes && (
-                      <div className="flex justify-between pt-0.5 border-t border-slate-300 text-slate-700 font-sans font-medium text-[8px]">
-                        <span>Note:</span>
-                        <span className="truncate ml-1">{item.notes}</span>
-                      </div>
-                    )}
                   </div>
 
                   {includeBarcode && item.barcodeUrl && (

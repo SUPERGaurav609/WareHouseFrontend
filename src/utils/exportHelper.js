@@ -118,9 +118,12 @@ export function printOrExportPDF(data, title = 'Warehouse Report', subtitle = 'O
     const printableHtml = `
       <div id="dynamic-pdf-export-container" style="font-family: Arial, sans-serif; padding: 20px; background: #fff; color: #0f172a;">
         <div style="border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end;">
-          <div>
-            <h1 style="font-size: 18px; font-weight: 900; margin: 0; text-transform: uppercase; color: #0f172a;">CENTRAL WAREHOUSE SYSTEM</h1>
-            <p style="font-size: 12px; color: #64748b; margin: 4px 0 0 0;">${title} • ${subtitle}</p>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <img src="/logo.png" alt="SmartDepot Control Logo" style="width: 44px; height: 32px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1;" />
+            <div>
+              <h1 style="font-size: 18px; font-weight: 900; margin: 0; text-transform: uppercase; color: #0f172a;">SMARTDEPOT CONTROL</h1>
+              <p style="font-size: 12px; color: #64748b; margin: 4px 0 0 0;">${title} • ${subtitle}</p>
+            </div>
           </div>
           <div style="text-align: right; font-size: 10px; color: #64748b;">
             <p style="margin: 0;">Generated: ${new Date().toLocaleString('en-IN')}</p>

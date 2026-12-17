@@ -1124,6 +1124,7 @@ export default function GatePass() {
             <table className="w-full text-left text-sm min-w-[950px]">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                  <th className="py-3.5 px-5 text-left">Action</th>
                   <th className="py-3.5 px-4 w-12 text-center">#</th>
                   <th className="py-3.5 px-4">Gate Pass No.</th>
                   <th className="py-3.5 px-4">Date &amp; Time</th>
@@ -1132,7 +1133,6 @@ export default function GatePass() {
                   <th className="py-3.5 px-4">Consignee / Destination</th>
                   <th className="py-3.5 px-4">Ref. Doc</th>
                   <th className="py-3.5 px-4 text-center">Status</th>
-                  <th className="py-3.5 px-5 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -1155,6 +1155,34 @@ export default function GatePass() {
                 ) : (
                   filteredPasses.map((pass, idx) => (
                     <tr key={pass.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3.5 px-5 text-left whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedPass(pass)
+                              setShowPrintModal(true)
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-100 hover:border-indigo-600 text-xs font-bold transition-all shadow-2xs inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>View &amp; Print</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePass(pass)}
+                            disabled={deletingId === pass._id}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition cursor-pointer disabled:opacity-40"
+                            title="Delete Pass"
+                          >
+                            {deletingId === pass._id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      </td>
                       <td className="py-3.5 px-4 text-slate-400 font-mono text-xs text-center font-semibold">
                         {idx + 1}
                       </td>
@@ -1188,34 +1216,6 @@ export default function GatePass() {
                         >
                           {pass.status}
                         </span>
-                      </td>
-                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedPass(pass)
-                              setShowPrintModal(true)
-                            }}
-                            className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-100 hover:border-indigo-600 text-xs font-bold transition-all shadow-2xs inline-flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                            <span>View &amp; Print</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePass(pass)}
-                            disabled={deletingId === pass._id}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition cursor-pointer disabled:opacity-40"
-                            title="Delete Pass"
-                          >
-                            {deletingId === pass._id ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600" />
-                            ) : (
-                              <Trash2 className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
                       </td>
                     </tr>
                   ))

@@ -91,6 +91,61 @@ export default function LabTesting() {
     return backendGRNs.find((g) => g.grnNo === selectedModalGrnNo) || null
   }, [selectedModalGrnNo, backendGRNs])
 
+  // Pending Lab Test Items (Product-level from GRNs where labTestRequired === 'Needed')
+  const pendingLabItems = useMemo(() => {
+    const items = []
+    backendGRNs.forEach((g) => {
+      if (!Array.isArray(g.materials)) return
+      g.materials.forEach((mat, idx) => {
+        const isLabNeeded =
+          mat.labTestRequirement === 'needed' ||
+          mat.labTestRequired === true ||
+          mat.labTestRequired === 'Needed'
+        if (!isLabNeeded) return
+        const alreadyTested = samplesData.some(
+          (s) =>
+            s.grnNo === g.grnNo &&
+            ((mat.sku && s.sku === mat.sku) || (mat.batchNo && s.batchNo === mat.batchNo))
+        )
+        if (!alreadyTested) {
+          items.push({
+            id: `${g._id || g.grnNo}-${idx}`,
+            grnNo: g.grnNo,
+            poNo: g.poNo || '—',
+            supplier: g.supplier || 'Vendor',
+            shade: g.shade || 'General Storage',
+            inwardDate: g.createdAt || g.dateTime || null,
+            mat,
+            idx,
+            productName: mat.productName || mat.name || mat.sku || 'Product',
+            sku: mat.sku || '—',
+            batchNo: mat.batchNo || 'N/A',
+            packagingUnit: mat.maxUnit || mat.packagingUnit || 'Bag',
+            packageQty: mat.packageQty || 1,
+            expiryDate: mat.expiryDate || '',
+          })
+        }
+      })
+    })
+    return items
+  }, [backendGRNs, samplesData])
+
+  const handleOpenPendingTest = (item) => {
+    setSelectedModalGrnNo(item.grnNo)
+    setSelectedModalItemIndex(item.idx)
+    setNewTest((prev) => ({
+      ...prev,
+      grnNo: item.grnNo,
+      productName: item.productName,
+      sku: item.sku,
+      batchNo: item.batchNo,
+      sampleQty: `1 ${item.packagingUnit} (From ${item.grnNo})`,
+      storageZone: item.shade,
+      vendor: item.supplier,
+    }))
+    setShowNewTestModal(true)
+  }
+
   // Fetch real data on mount
   useEffect(() => {
     setLoading(true)
@@ -168,24 +223,30 @@ export default function LabTesting() {
     })
   }, [searchParams])
 
-  // Handle GRN selection in Modal
+  // Handle GRN selection in Modal (picks first pending lab-test item)
   const handleSelectModalGrn = (grnNo) => {
     setSelectedModalGrnNo(grnNo)
-    setSelectedModalItemIndex(0)
     const grn = backendGRNs.find((g) => g.grnNo === grnNo)
     if (grn && grn.materials && grn.materials.length > 0) {
-      const mat = grn.materials[0]
+      const pendingIdx = grn.materials.findIndex((m) => {
+        const needsLab = m.labTestRequirement === 'needed' || m.labTestRequired === true || m.labTestRequired === 'Needed'
+        const tested = samplesData.some((s) => s.grnNo === grn.grnNo && ((m.sku && s.sku === m.sku) || (m.batchNo && s.batchNo === m.batchNo)))
+        return needsLab && !tested
+      })
+      const targetIdx = pendingIdx !== -1 ? pendingIdx : 0
+      setSelectedModalItemIndex(targetIdx)
+      const mat = grn.materials[targetIdx]
       setNewTest((prev) => ({
         ...prev,
         grnNo: grn.grnNo,
         productName: mat.productName || mat.sku,
         sku: mat.sku,
         batchNo: mat.batchNo || 'BT-2026-001',
-        sampleQty: `1 ${mat.packagingUnit || 'Bag'} (Random Sample)`,
+        sampleQty: `1 ${mat.maxUnit || mat.packagingUnit || 'Bag'} (From ${grn.grnNo})`,
         storageZone: grn.shade || 'Shed 1',
         vendor: grn.supplier || 'Inward Consignment',
       }))
-      triggerToast(`Loaded GRN ${grn.grnNo} with ${grn.materials.length} received items!`)
+      triggerToast(`Loaded GRN ${grn.grnNo}`)
     }
   }
 
@@ -205,7 +266,7 @@ export default function LabTesting() {
   // Generate QR for QA Certificate
   useEffect(() => {
     if (showCertModal) {
-      const payload = `=== CENTRAL WAREHOUSE QA CERTIFICATE ===\nCert No: ${showCertModal.certificateNo || showCertModal.sampleId}\nGRN No: ${showCertModal.grnNo}\nProduct: ${showCertModal.productName} (${showCertModal.sku})\nBatch: ${showCertModal.batchNo}\nStatus: ${showCertModal.result.toUpperCase()}\nLead Chemist: ${showCertModal.testedBy}\nDate: ${showCertModal.sampleDate}`
+      const payload = `=== SMARTDEPOT CONTROL QA CERTIFICATE ===\nCert No: ${showCertModal.certificateNo || showCertModal.sampleId}\nGRN No: ${showCertModal.grnNo}\nProduct: ${showCertModal.productName} (${showCertModal.sku})\nBatch: ${showCertModal.batchNo}\nStatus: ${showCertModal.result.toUpperCase()}\nLead Chemist: ${showCertModal.testedBy}\nDate: ${showCertModal.sampleDate}`
       QRCode.toDataURL(payload, { width: 140, margin: 1, errorCorrectionLevel: 'M' })
         .then(setCertQrDataUrl)
         .catch(() => setCertQrDataUrl(''))
@@ -279,10 +340,6 @@ export default function LabTesting() {
 
     if (!selectedModalGrnNo) {
       triggerToast('Please select a valid received GRN consignment first', 'error')
-      return
-    }
-    if (!newTest.remarks || !newTest.remarks.trim()) {
-      triggerToast('Inspection notes are mandatory for laboratory testing audits', 'error')
       return
     }
 
@@ -430,17 +487,20 @@ export default function LabTesting() {
     })),
   ], [samplesData, backendProducts])
 
-  // GRN Dropdown Options for New Test Modal
+  // GRN Dropdown Options for New Test Modal (only GRNs with pending lab test items)
   const modalGrnOptions = useMemo(() => {
-    if (backendGRNs.length > 0) {
-      return backendGRNs.map((g) => ({
+    const grnsWithPending = backendGRNs.filter((g) =>
+      pendingLabItems.some((p) => p.grnNo === g.grnNo)
+    )
+    return grnsWithPending.map((g) => {
+      const pendingCount = pendingLabItems.filter((p) => p.grnNo === g.grnNo).length
+      return {
         value: g.grnNo,
-        label: `${g.grnNo} — ${g.supplier || 'Inward Vendor'} (${g.materials?.length || 1} Items)`,
+        label: `${g.grnNo} — ${g.supplier || 'Inward Vendor'} (${pendingCount} Lab Test Pending)`,
         sublabel: `Received: ${new Date(g.dateTime || g.createdAt || Date.now()).toLocaleDateString('en-GB')} • Storage: ${g.shade || 'General'}`,
-      }))
-    }
-    return []
-  }, [backendGRNs])
+      }
+    })
+  }, [backendGRNs, pendingLabItems])
 
   const testTypeOptions = [
     { value: 'ALL', label: 'All Quality Test Protocols' },
@@ -582,7 +642,21 @@ export default function LabTesting() {
         <div className="p-4 sm:p-5 border-b border-slate-100 space-y-3.5">
           {/* Status Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl text-xs font-semibold">
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('PENDING')
+                  setCurrentPage(1)
+                }}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                  activeTab === 'PENDING'
+                    ? 'bg-white text-indigo-700 shadow-xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Pending Sample Tests ({pendingLabItems.length})
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -666,7 +740,7 @@ export default function LabTesting() {
             </div>
 
             {/* GRN Filter */}
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-4">
               <CustomSelect
                 value={filterGrn}
                 onChange={setFilterGrn}
@@ -676,7 +750,7 @@ export default function LabTesting() {
             </div>
 
             {/* Product Filter */}
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-5">
               <CustomSelect
                 value={filterProduct}
                 onChange={setFilterProduct}
@@ -684,24 +758,81 @@ export default function LabTesting() {
                 zIndexClass="z-30"
               />
             </div>
-
-            {/* Test Type Filter */}
-            <div className="lg:col-span-3">
-              <CustomSelect
-                value={filterTestType}
-                onChange={setFilterTestType}
-                options={testTypeOptions}
-                zIndexClass="z-30"
-              />
-            </div>
           </div>
         </div>
 
-        {/* 100% Full-Width Table */}
+        {/* Pending Sample Tests Table (from GRN products marked Lab Test Needed) */}
+        {activeTab === 'PENDING' ? (
+          <div className="overflow-x-auto w-full">
+            <table className="w-full text-left text-xs divide-y divide-slate-200">
+              <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+                <tr>
+                  <th className="py-3.5 px-4 text-center w-40">Actions</th>
+                  <th className="py-3.5 px-4 w-12 text-center">#</th>
+                  <th className="py-3.5 px-4 min-w-[130px]">GRN No.</th>
+                  <th className="py-3.5 px-4 min-w-[220px]">Product Name &amp; SKU</th>
+                  <th className="py-3.5 px-4 min-w-[120px]">Batch No.</th>
+                  <th className="py-3.5 px-4 min-w-[130px]">Inward Qty</th>
+                  <th className="py-3.5 px-4 min-w-[160px]">Supplier / Shed</th>
+                  <th className="py-3.5 px-4 text-center min-w-[130px]">Lab Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {pendingLabItems.length === 0 ? (
+                  <tr>
+                    <td colSpan="8" className="py-12 text-center text-slate-400">
+                      <FlaskConical className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                      <p className="font-semibold text-slate-500">No pending lab tests</p>
+                      <p className="text-[11px] mt-0.5">
+                        Products marked &quot;Lab Test Needed&quot; during GRN will automatically appear here.
+                      </p>
+                    </td>
+                  </tr>
+                ) : (
+                  pendingLabItems.map((item, idx) => (
+                    <tr key={item.id} className="hover:bg-slate-50/80 transition">
+                      <td className="py-3 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenPendingTest(item)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-xs transition cursor-pointer"
+                        >
+                          <FlaskConical className="w-3.5 h-3.5" />
+                          <span>Start Lab Test</span>
+                        </button>
+                      </td>
+                      <td className="py-3 px-4 text-center text-slate-400 font-mono text-[11px]">{idx + 1}</td>
+                      <td className="py-3 px-4 font-mono font-bold text-indigo-700">{item.grnNo}</td>
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-slate-800">{item.productName}</div>
+                        <div className="text-[11px] font-mono text-slate-500">{item.sku}</div>
+                      </td>
+                      <td className="py-3 px-4 font-mono font-semibold text-slate-700">{item.batchNo}</td>
+                      <td className="py-3 px-4 font-semibold text-slate-700">
+                        {item.packageQty} {item.packagingUnit}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-700">{item.supplier}</div>
+                        <div className="text-[11px] text-slate-500">{item.shade}</div>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                          Lab Test Needed
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+        /* 100% Full-Width Table */
         <div id="printable-lab-register-table" className="overflow-x-auto w-full">
           <table className="w-full text-left text-xs divide-y divide-slate-200">
             <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
               <tr>
+                <th className="py-3.5 px-4 text-center w-36">Actions</th>
                 <th className="py-3.5 px-4 w-12 text-center">#</th>
                 <th className="py-3.5 px-4 min-w-[125px]">Sample ID</th>
                 <th className="py-3.5 px-4 min-w-[130px]">GRN No.</th>
@@ -712,7 +843,6 @@ export default function LabTesting() {
                 <th className="py-3.5 px-4 text-center min-w-[105px]">Status</th>
                 <th className="py-3.5 px-4 text-center min-w-[90px]">Result</th>
                 <th className="py-3.5 px-4 min-w-[145px]">Tested By</th>
-                <th className="py-3.5 px-4 text-center w-36">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -743,6 +873,41 @@ export default function LabTesting() {
               ) : (
                 paginatedSamples.map((row, idx) => (
                   <tr key={row.id} className="hover:bg-slate-50/80 transition">
+                    <td className="py-3.5 px-4 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
+                        {/* Quick Approve / Reject for in-progress tests */}
+                        {row.status === 'In Progress' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateStatus(row, 'Pass')}
+                              title="Pass & Approve Lot (CoA Clearance)"
+                              className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-100 bg-emerald-50 border border-emerald-200 transition cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateStatus(row, 'Fail')}
+                              title="Reject / Fail Lot"
+                              className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-100 bg-rose-50 border border-rose-200 transition cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setShowCertModal(row)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition cursor-pointer"
+                          title="View Official QA Certificate of Analysis"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>View COA</span>
+                        </button>
+                      </div>
+                    </td>
                     <td className="py-3.5 px-4 text-center text-slate-400 font-bold text-[11px]">
                       {(currentPage - 1) * perPage + idx + 1}
                     </td>
@@ -802,47 +967,13 @@ export default function LabTesting() {
                     <td className="py-3.5 px-4 text-slate-700 font-medium">
                       {row.testedBy}
                     </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        {/* Quick Approve / Reject for in-progress tests */}
-                        {row.status === 'In Progress' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateStatus(row, 'Pass')}
-                              title="Pass & Approve Lot (CoA Clearance)"
-                              className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-100 bg-emerald-50 border border-emerald-200 transition cursor-pointer"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateStatus(row, 'Fail')}
-                              title="Reject / Fail Lot"
-                              className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-100 bg-rose-50 border border-rose-200 transition cursor-pointer"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => setShowCertModal(row)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition cursor-pointer"
-                          title="View Official QA Certificate of Analysis"
-                        >
-                          <FileText className="w-3.5 h-3.5 text-indigo-600" />
-                          <span>View COA</span>
-                        </button>
-                      </div>
-                    </td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
         </div>
+        )}
 
         {/* Pagination Footer */}
         <div className="p-4 bg-slate-50/80 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-medium">
@@ -973,14 +1104,24 @@ export default function LabTesting() {
                       </div>
                     </div>
 
-                    {/* Multi-Item Quick Picker if GRN has multiple materials */}
-                    {selectedModalGrnObject.materials && selectedModalGrnObject.materials.length > 1 && (
+                    {/* Item Picker: only items in this GRN marked Lab Test Needed and not yet tested */}
+                    {selectedModalGrnObject.materials && selectedModalGrnObject.materials.length > 0 && (
                       <div>
                         <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-900 block mb-1">
                           Select Item to Test from this GRN:
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                           {selectedModalGrnObject.materials.map((mat, idx) => {
+                            const needsLab =
+                              mat.labTestRequirement === 'needed' ||
+                              mat.labTestRequired === true ||
+                              mat.labTestRequired === 'Needed'
+                            const alreadyTested = samplesData.some(
+                              (s) =>
+                                s.grnNo === selectedModalGrnObject.grnNo &&
+                                ((mat.sku && s.sku === mat.sku) || (mat.batchNo && s.batchNo === mat.batchNo))
+                            )
+                            if (!needsLab || alreadyTested) return null
                             const isSelected = selectedModalItemIndex === idx
                             return (
                               <button
@@ -1035,36 +1176,12 @@ export default function LabTesting() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Test Protocol <span className="text-rose-500">*</span>
-                    </label>
-                    <CustomSelect
-                      value={newTest.testType}
-                      onChange={(val) => setNewTest({ ...newTest, testType: val })}
-                      options={newTestTypeOptions}
-                      zIndexClass="z-30"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Assigned QA Chemist</label>
-                    <CustomSelect
-                      value={newTest.testedBy}
-                      onChange={(val) => setNewTest({ ...newTest, testedBy: val })}
-                      options={technicianOptions}
-                      zIndexClass="z-30"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Sample Size</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Sample Size / Type (From GRN)</label>
                     <input
                       type="text"
+                      readOnly
                       value={newTest.sampleQty}
-                      onChange={(e) => setNewTest({ ...newTest, sampleQty: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
+                      className="w-full bg-slate-100 border border-slate-200 rounded-xl p-2 text-xs font-semibold text-slate-700 cursor-not-allowed"
                     />
                   </div>
 
@@ -1077,20 +1194,6 @@ export default function LabTesting() {
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white font-semibold"
                     />
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Inspection &amp; Quarantine Notes <span className="text-rose-500">*</span>
-                  </label>
-                  <textarea
-                    rows={2}
-                    required
-                    value={newTest.remarks}
-                    onChange={(e) => setNewTest({ ...newTest, remarks: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
-                    placeholder="Notes on sampling method, container seal state, temperature, moisture check..."
-                  />
                 </div>
 
                 <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -1151,11 +1254,9 @@ export default function LabTesting() {
             <div id="printable-lab-test-cert" className="printable-area border border-slate-200 rounded-xl p-5 bg-slate-50/50 space-y-4 text-xs font-sans">
               <div className="flex items-start justify-between border-b pb-3 border-slate-200">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-black text-sm shrink-0">
-                    WH
-                  </div>
+                  <img src="/logo.png" alt="SmartDepot Control Logo" className="w-10 h-8 rounded-lg object-cover border border-slate-200 shrink-0" />
                   <div>
-                    <h2 className="text-sm font-black text-slate-900 uppercase">CENTRAL WAREHOUSE QA LAB</h2>
+                    <h2 className="text-sm font-black text-slate-900 uppercase">SMARTDEPOT CONTROL</h2>
                     <p className="text-[11px] text-slate-500 font-medium">ISO/IEC 17025 Certified Testing Depository</p>
                     <p className="text-[10px] text-slate-400 font-mono mt-0.5">Sample Reg: {showCertModal.sampleId}</p>
                   </div>

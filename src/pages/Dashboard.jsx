@@ -532,7 +532,7 @@ export default function Dashboard() {
     { label: 'Issue / Dispatch', desc: 'Scan outward QR & gate clearance', path: '/issue-dispatch', icon: Send, badge: 'Outward', color: 'bg-rose-50 text-rose-600 border-rose-100 group-hover:bg-rose-600 group-hover:text-white' },
   ]
 
-  const displayName = (!user?.name || /admin/i.test(user.name)) ? 'Warehouse Manager' : user.name
+  const displayName = (!user?.name || /admin|warehouse manager/i.test(user.name)) ? 'Software Admin' : user.name
 
   return (
     <div className="space-y-6 max-w-[1720px] mx-auto pb-10 select-none">
@@ -887,6 +887,7 @@ export default function Dashboard() {
           <table className="w-full text-left text-sm min-w-[760px]">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                <th className="py-4 px-5 text-left">Action</th>
                 <th className="py-4 px-4 w-14 text-center">#</th>
                 <th className="py-4 px-4">Date &amp; Time</th>
                 <th className="py-4 px-4">Vehicle No.</th>
@@ -894,7 +895,6 @@ export default function Dashboard() {
                 <th className="py-4 px-4">Supplier / Contracting Party</th>
                 <th className="py-4 px-4 text-center">Direction</th>
                 <th className="py-4 px-4 text-center">Status</th>
-                <th className="py-4 px-5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -907,6 +907,15 @@ export default function Dashboard() {
               ) : (
                 gateEntries.map((row) => (
                   <tr key={row.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-4 px-5 text-left">
+                      <Link
+                        to="/gate-pass"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-100 hover:border-indigo-600 text-xs font-bold transition-all shadow-2xs"
+                      >
+                        <span>Gate Pass</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </td>
                     <td className="py-4 px-4 text-slate-400 font-mono text-xs text-center w-14 font-semibold">
                       0{row.id}
                     </td>
@@ -934,15 +943,6 @@ export default function Dashboard() {
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                         {row.status}
                       </span>
-                    </td>
-                    <td className="py-4 px-5 text-right">
-                      <Link
-                        to="/gate-pass"
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-100 hover:border-indigo-600 text-xs font-bold transition-all shadow-2xs"
-                      >
-                        <span>Gate Pass</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
                     </td>
                   </tr>
                 ))
@@ -990,6 +990,7 @@ export default function Dashboard() {
           <table className="w-full text-left text-sm min-w-[760px]">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                <th className="py-4 px-5 text-left">Action</th>
                 <th className="py-4 px-4 w-14 text-center">#</th>
                 <th className="py-4 px-4">GRN No.</th>
                 <th className="py-4 px-4">Product Name</th>
@@ -997,7 +998,6 @@ export default function Dashboard() {
                 <th className="py-4 px-4 text-right">Received Qty</th>
                 <th className="py-4 px-4">Expiry Date / ESL</th>
                 <th className="py-4 px-4 text-center">Lab Quality Status</th>
-                <th className="py-4 px-5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -1010,6 +1010,15 @@ export default function Dashboard() {
               ) : (
                 grnReceipts.map((row) => (
                   <tr key={row.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-4 px-5 text-left">
+                      <Link
+                        to="/put-away"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 hover:border-amber-600 text-xs font-bold transition-all shadow-2xs"
+                      >
+                        <span>Put-Away</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </td>
                     <td className="py-4 px-4 text-slate-400 font-mono text-xs text-center w-14 font-semibold">
                       0{row.id}
                     </td>
@@ -1044,15 +1053,6 @@ export default function Dashboard() {
                         {row.status === 'Pending' && '● Pending'}
                         {row.status === 'Failed' && '✕ Failed'}
                       </span>
-                    </td>
-                    <td className="py-4 px-5 text-right">
-                      <Link
-                        to="/put-away"
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 hover:border-amber-600 text-xs font-bold transition-all shadow-2xs"
-                      >
-                        <span>Put-Away</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
                     </td>
                   </tr>
                 ))
@@ -1104,6 +1104,7 @@ export default function Dashboard() {
           <table className="w-full text-left text-sm min-w-[760px]">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                <th className="py-4 px-5 text-left">Action</th>
                 <th className="py-4 px-4 w-14 text-center">#</th>
                 <th className="py-4 px-4">Product Name</th>
                 <th className="py-4 px-4">Batch No.</th>
@@ -1112,7 +1113,6 @@ export default function Dashboard() {
                 <th className="py-4 px-4">Expiry Date &amp; ESL</th>
                 <th className="py-4 px-4 text-center">Days Remaining</th>
                 <th className="py-4 px-4 text-center">FEFO Status</th>
-                <th className="py-4 px-5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -1125,6 +1125,15 @@ export default function Dashboard() {
               ) : (
                 expiryAlerts.map((row) => (
                   <tr key={row.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-4 px-5 text-left">
+                      <Link
+                        to="/hold-stock"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 hover:border-amber-600 text-xs font-bold transition-all shadow-2xs"
+                      >
+                        <span>Issue FEFO</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </td>
                     <td className="py-4 px-4 text-slate-400 font-mono text-xs text-center w-14 font-semibold">
                       0{row.id}
                     </td>
@@ -1163,15 +1172,6 @@ export default function Dashboard() {
                         {row.status.includes('Critical') && '⚠ '}
                         {row.status}
                       </span>
-                    </td>
-                    <td className="py-4 px-5 text-right">
-                      <Link
-                        to="/hold-stock"
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 hover:border-amber-600 text-xs font-bold transition-all shadow-2xs"
-                      >
-                        <span>Issue FEFO</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
                     </td>
                   </tr>
                 ))

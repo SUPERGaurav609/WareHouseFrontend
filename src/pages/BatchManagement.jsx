@@ -538,6 +538,7 @@ export default function BatchManagement() {
             <table className="w-full text-left text-sm min-w-[1100px]">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                <th className="py-3.5 px-5 text-left w-36">Actions</th>
                 <th className="py-3.5 px-3 w-10 text-center">#</th>
                 <th className="py-3.5 px-4 w-36">Batch / Lot No.</th>
                 <th className="py-3.5 px-4 min-w-[240px]">Product Name &amp; SKU</th>
@@ -547,7 +548,6 @@ export default function BatchManagement() {
                 <th className="py-3.5 px-4 w-28 text-right">Available Qty</th>
                 <th className="py-3.5 px-4 min-w-[200px]">Shed Location</th>
                 <th className="py-3.5 px-4 text-center w-28">Status</th>
-                <th className="py-3.5 px-5 text-right w-36">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -560,6 +560,46 @@ export default function BatchManagement() {
               ) : (
                 filteredBatches.map((b, idx) => (
                   <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-3.5 px-5 text-left whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(b)}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer flex items-center gap-1"
+                          title="Edit Batch Details"
+                        >
+                          <Tag className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+
+                        <Link
+                          to={`/label-qr?batch=${encodeURIComponent(b.batchNo)}&sku=${encodeURIComponent(b.sku)}&qty=${b.qty}`}
+                          className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1"
+                          title="Generate & Print QR Code Stickers"
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                          <span>Print QR</span>
+                        </Link>
+
+                        {b.status === 'Expiring Soon' && (
+                          <button
+                            type="button"
+                            onClick={() => triggerToast(`Batch ${b.batchNo} prioritized for next outbound order.`)}
+                            className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-700 hover:text-white border border-amber-200 hover:border-amber-600 text-xs font-bold transition cursor-pointer shadow-2xs"
+                            title="Prioritize for Dispatch"
+                          >
+                            FEFO Out
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleStatusUpdate(b.id, b.status === 'On Hold' ? 'Active' : 'On Hold')}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+                        >
+                          {b.status === 'On Hold' ? 'Release' : 'Hold'}
+                        </button>
+                      </div>
+                    </td>
                     <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs font-semibold">
                       {idx + 1}
                     </td>
@@ -600,46 +640,6 @@ export default function BatchManagement() {
                       >
                         {b.status}
                       </span>
-                    </td>
-                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEdit(b)}
-                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer flex items-center gap-1"
-                          title="Edit Batch Details"
-                        >
-                          <Tag className="w-3.5 h-3.5" />
-                          <span>Edit</span>
-                        </button>
-
-                        <Link
-                          to={`/label-qr?batch=${encodeURIComponent(b.batchNo)}&sku=${encodeURIComponent(b.sku)}&qty=${b.qty}`}
-                          className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1"
-                          title="Generate & Print QR Code Stickers"
-                        >
-                          <QrCode className="w-3.5 h-3.5" />
-                          <span>Print QR</span>
-                        </Link>
-
-                        {b.status === 'Expiring Soon' && (
-                          <button
-                            type="button"
-                            onClick={() => triggerToast(`Batch ${b.batchNo} prioritized for next outbound order.`)}
-                            className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-700 hover:text-white border border-amber-200 hover:border-amber-600 text-xs font-bold transition cursor-pointer shadow-2xs"
-                            title="Prioritize for Dispatch"
-                          >
-                            FEFO Out
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleStatusUpdate(b.id, b.status === 'On Hold' ? 'Active' : 'On Hold')}
-                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
-                        >
-                          {b.status === 'On Hold' ? 'Release' : 'Hold'}
-                        </button>
-                      </div>
                     </td>
                   </tr>
                 ))

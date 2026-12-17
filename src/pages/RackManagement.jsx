@@ -299,6 +299,7 @@ export default function RackManagement() {
             <table className="w-full text-left text-xs divide-y divide-slate-200">
               <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                 <tr>
+                  <th className="py-3.5 px-4 text-center w-28">Actions</th>
                   <th className="py-3.5 px-4 w-12 text-center">#</th>
                   <th className="py-3.5 px-4 min-w-[120px]">Shed Code</th>
                   <th className="py-3.5 px-4 min-w-[120px]">Rack Number</th>
@@ -306,7 +307,6 @@ export default function RackManagement() {
                   <th className="py-3.5 px-4 text-center min-w-[120px]">Total Cells</th>
                   <th className="py-3.5 px-4 min-w-[180px]">Description</th>
                   <th className="py-3.5 px-4 text-center min-w-[100px]">Status</th>
-                  <th className="py-3.5 px-4 text-center w-28">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -316,6 +316,18 @@ export default function RackManagement() {
                   const totalCellCount = row.cells ? row.cells.length : row.rows * row.columns
                   return (
                     <tr key={row._id} className="hover:bg-slate-50/80 transition group">
+                      <td className="py-3.5 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button type="button" onClick={() => setExpandedRackId(isExpanded ? null : row._id)}
+                            className={`p-1.5 rounded-lg border transition ${isExpanded ? 'bg-indigo-600 text-white border-indigo-600' : 'text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border-slate-200'}`} title="View Cell Grid Matrix">
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button type="button" onClick={() => handleOpenEdit(row)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition" title="Edit">
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
                       <td className="py-3.5 px-4 text-center text-slate-400 font-bold text-[11px]">{idx + 1}</td>
                       <td className="py-3.5 px-4">
                         <span className="font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">{row.shadeCode}</span>
@@ -335,22 +347,6 @@ export default function RackManagement() {
                         <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${row.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
                           {row.status}
                         </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button type="button" onClick={() => setExpandedRackId(isExpanded ? null : row._id)}
-                            className={`p-1.5 rounded-lg border transition ${isExpanded ? 'bg-indigo-600 text-white border-indigo-600' : 'text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border-slate-200'}`} title="View Cell Grid Matrix">
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                          <button type="button" onClick={() => handleOpenEdit(row)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition" title="Edit">
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button type="button" onClick={() => setDeleteConfirm(row)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition" title="Delete">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
                       </td>
                     </tr>
                   )

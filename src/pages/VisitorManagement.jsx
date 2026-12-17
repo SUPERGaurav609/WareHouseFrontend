@@ -538,6 +538,7 @@ export default function VisitorManagement() {
             <table className="w-full text-left text-sm min-w-[1050px]">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                  <th className="py-3.5 px-5 text-left w-48">Actions</th>
                   <th className="py-3.5 px-3 w-10 text-center">#</th>
                   <th className="py-3.5 px-4 w-28">Pass No.</th>
                   <th className="py-3.5 px-4 min-w-[170px]">Visitor Details</th>
@@ -547,7 +548,6 @@ export default function VisitorManagement() {
                   <th className="py-3.5 px-4 w-24">Entry</th>
                   <th className="py-3.5 px-4 w-24">Exit</th>
                   <th className="py-3.5 px-4 text-center w-28">Status</th>
-                  <th className="py-3.5 px-5 text-right w-48">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -566,41 +566,7 @@ export default function VisitorManagement() {
                 ) : (
                   filteredVisitors.map((v, idx) => (
                     <tr key={v._id || v.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs font-semibold">
-                        {idx + 1}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-indigo-700 whitespace-nowrap">
-                        {v.passNo}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <p className="font-bold text-slate-900">{v.visitorName}</p>
-                        <p className="text-xs text-slate-500 font-mono">{v.contactNo}</p>
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-700">
-                        <p className="font-medium text-slate-900 truncate max-w-[180px]">{v.company}</p>
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap font-medium text-xs">
-                        {v.purpose}
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap">
-                        <p className="font-semibold text-slate-900 text-xs">{v.personToMeet}</p>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-700 font-semibold whitespace-nowrap">
-                        {formatTime(v.entryTime || v.createdAt)}
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">
-                        {formatTime(v.exitTime)}
-                      </td>
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        <span
-                          className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${getStatusBadge(
-                            v.status
-                          )}`}
-                        >
-                          {v.status}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                      <td className="py-3.5 px-5 text-left whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           {v.status === 'Inside' && (
                             <button
@@ -648,6 +614,40 @@ export default function VisitorManagement() {
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
+                      </td>
+                      <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs font-semibold">
+                        {idx + 1}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-indigo-700 whitespace-nowrap">
+                        {v.passNo}
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <p className="font-bold text-slate-900">{v.visitorName}</p>
+                        <p className="text-xs text-slate-500 font-mono">{v.contactNo}</p>
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-700">
+                        <p className="font-medium text-slate-900 truncate max-w-[180px]">{v.company}</p>
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap font-medium text-xs">
+                        {v.purpose}
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap">
+                        <p className="font-semibold text-slate-900 text-xs">{v.personToMeet}</p>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-700 font-semibold whitespace-nowrap">
+                        {formatTime(v.entryTime || v.createdAt)}
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">
+                        {formatTime(v.exitTime)}
+                      </td>
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                        <span
+                          className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${getStatusBadge(
+                            v.status
+                          )}`}
+                        >
+                          {v.status}
+                        </span>
                       </td>
                     </tr>
                   ))

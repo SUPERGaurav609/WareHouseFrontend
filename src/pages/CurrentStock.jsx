@@ -788,6 +788,7 @@ export default function CurrentStock() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50/75 border-b border-slate-200/80 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+                <th className="py-3 px-4 text-center w-32">Actions</th>
                 <th className="py-3 px-4 w-12 text-center">#</th>
                 <th className="py-3 px-4 min-w-[200px]">Product &amp; SKU</th>
                 <th className="py-3 px-4 min-w-[150px]">Storage Bin &amp; Shed</th>
@@ -797,7 +798,6 @@ export default function CurrentStock() {
                 <th className="py-3 px-4 min-w-[120px] text-center">Lab QC Status</th>
                 <th className="py-3 px-4 min-w-[130px]">Expiry Date / ESL</th>
                 <th className="py-3 px-4 min-w-[100px] text-center">Stock Level</th>
-                <th className="py-3 px-4 text-center w-32">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -843,6 +843,26 @@ export default function CurrentStock() {
               ) : (
                 paginatedStock.map((row, idx) => (
                   <tr key={row.id} className="hover:bg-indigo-50/20 transition">
+                    <td className="py-3.5 px-4 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowDetailsModal(row)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                          title="View Details"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowQrModal(row)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                          title="Print QR Sticker"
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                     <td className="py-3.5 px-4 text-center text-slate-400 font-bold">
                       {(currentPage - 1) * perPage + idx + 1}
                     </td>
@@ -909,39 +929,6 @@ export default function CurrentStock() {
                       >
                         {row.status}
                       </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setShowDetailsModal(row)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
-                          title="View Details"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowQrModal(row)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
-                          title="Print QR Sticker"
-                        >
-                          <QrCode className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteStockItem(row)}
-                          disabled={deletingId === row._id}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-40"
-                          title="Delete from Database"
-                        >
-                          {deletingId === row._id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600" />
-                          ) : (
-                            <Trash2 className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      </div>
                     </td>
                   </tr>
                 ))

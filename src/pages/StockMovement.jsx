@@ -83,7 +83,7 @@ export default function StockMovement() {
     quantity: '1',
     unit: 'Kg',
     packagingSummary: '',
-    reason: 'Relocation to another storage bin',
+    reason: '',
     requestedBy: 'Warehouse Manager',
   })
 
@@ -202,13 +202,14 @@ export default function StockMovement() {
         fromLocation: found.code,
         productName: found.productName,
         batchNo: found.batchNo,
+        availableStock: Number(found.currentStock) || 0,
         quantity: String(found.currentStock),
         unit: prod?.baseUnit || 'Kg',
         sku: prod?.sku || '',
         packagingSummary: `${found.currentStock} ${prod?.baseUnit || 'Kg'} (${prod?.outerPackaging || 'Packaged'})`,
       }))
     } else {
-      setNewMovement((prev) => ({ ...prev, fromLocation: binCode }))
+      setNewMovement((prev) => ({ ...prev, fromLocation: binCode, availableStock: 0 }))
     }
   }
 
@@ -257,8 +258,51 @@ export default function StockMovement() {
   // Handle Create Movement Submission to Backend
   const handleCreateMovement = async (e) => {
     e.preventDefault()
+
+    if (newMovement.type === 'Swap') {
+      if (!newMovement.fromLocation || !newMovement.toLocation) {
+        triggerToast('Please select both Bin A and Bin B to swap', 'error')
+        return
+      }
+      if (newMovement.fromLocation === newMovement.toLocation) {
+        triggerToast('Bin A and Bin B must be different', 'error')
+        return
+      }
+      try {
+        setSubmitting(true)
+        const res = await apiRequest('/stock-movement/swap', {
+          method: 'POST',
+          body: JSON.stringify({
+            binA: newMovement.fromLocation,
+            binB: newMovement.toLocation,
+            reason: newMovement.reason || 'Bin-to-Bin Swap',
+            user: newMovement.requestedBy || 'Warehouse Manager',
+          }),
+        })
+        triggerToast(`✓ Bins ${newMovement.fromLocation} ⇄ ${newMovement.toLocation} swapped successfully!`)
+        setShowCreateModal(false)
+        fetchMovements()
+        if (res.movement) setShowDetailModal(res.movement)
+      } catch (err) {
+        triggerToast(err.message || 'Failed to swap bins', 'error')
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
     if (!newMovement.productName.trim() || !newMovement.batchNo.trim() || !newMovement.toLocation.trim()) {
-      triggerToast('Product, Batch No, and Destination Bin are required', 'error')
+      triggerToast('Source Bin, Product, and Destination Bin are required', 'error')
+      return
+    }
+
+    const moveQty = Number(newMovement.quantity) || 0
+    if (moveQty <= 0) {
+      triggerToast('Quantity to Move must be greater than 0', 'error')
+      return
+    }
+    if (newMovement.availableStock > 0 && moveQty > Number(newMovement.availableStock)) {
+      triggerToast(`Quantity to Move (${moveQty}) cannot exceed available stock (${newMovement.availableStock})`, 'error')
       return
     }
 
@@ -273,9 +317,9 @@ export default function StockMovement() {
           batchNo: newMovement.batchNo.trim(),
           fromLocation: newMovement.fromLocation.trim() || 'Dock / Staging',
           toLocation: newMovement.toLocation.trim(),
-          quantity: Number(newMovement.quantity) || 1,
+          quantity: moveQty,
           unit: newMovement.unit || 'Kg',
-          packagingSummary: newMovement.packagingSummary || `${newMovement.quantity} ${newMovement.unit}`,
+          packagingSummary: newMovement.packagingSummary || `${moveQty} ${newMovement.unit}`,
           reason: newMovement.reason || 'Intra-warehouse bin relocation',
           user: newMovement.requestedBy || 'Warehouse Manager',
         }),
@@ -350,10 +394,9 @@ export default function StockMovement() {
   ]
 
   const newMovementTypeOptions = [
-    { value: 'Internal', label: 'Internal Bin-to-Bin Relocation' },
-    { value: 'Inward', label: 'Inward Dock-to-Bin Allocation' },
-    { value: 'Outward', label: 'Outward Dispatch Staging Transfer' },
-    { value: 'Adjust', label: 'Audit Adjustment / Scrap' },
+    { value: 'Internal', label: 'Within Shade' },
+    { value: 'Outward', label: 'Outside Shade' },
+    { value: 'Swap', label: 'Swap Bins' },
   ]
 
   return (
@@ -524,6 +567,7 @@ export default function StockMovement() {
           <table className="w-full text-left text-xs divide-y divide-slate-200">
             <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
               <tr>
+                <th className="py-3.5 px-4 text-center w-28">Actions</th>
                 <th className="py-3.5 px-4 w-12 text-center">#</th>
                 <th className="py-3.5 px-4 min-w-[140px]">Date &amp; Time</th>
                 <th className="py-3.5 px-4 min-w-[120px]">Ref No.</th>
@@ -534,7 +578,6 @@ export default function StockMovement() {
                 <th className="py-3.5 px-4 min-w-[130px]">To Location</th>
                 <th className="py-3.5 px-4 text-center min-w-[100px]">Quantity</th>
                 <th className="py-3.5 px-4 min-w-[120px]">Operator</th>
-                <th className="py-3.5 px-4 text-center w-28">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -578,6 +621,32 @@ export default function StockMovement() {
 
                   return (
                     <tr key={row._id || row.refNo || idx} className="hover:bg-slate-50/80 transition">
+                      <td className="py-3.5 px-4 text-center">
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowDetailModal(row)
+                              setActiveModalTab('voucher')
+                            }}
+                            className="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 transition cursor-pointer"
+                            title="View & Print Transit Voucher"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowDetailModal(row)
+                              setActiveModalTab('tag')
+                            }}
+                            className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600 transition cursor-pointer"
+                            title="View & Print Pallet QR Tag"
+                          >
+                            <QrCode className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
                       <td className="py-3.5 px-4 text-center text-slate-400 font-bold text-[11px]">
                         {(currentPage - 1) * perPage + idx + 1}
                       </td>
@@ -615,32 +684,6 @@ export default function StockMovement() {
                       </td>
                       <td className="py-3.5 px-4 text-slate-600">
                         {row.user || row.operator || 'Storekeeper'}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <div className="inline-flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowDetailModal(row)
-                              setActiveModalTab('voucher')
-                            }}
-                            className="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 transition cursor-pointer"
-                            title="View & Print Transit Voucher"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowDetailModal(row)
-                              setActiveModalTab('tag')
-                            }}
-                            className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600 transition cursor-pointer"
-                            title="View & Print Pallet QR Tag"
-                          >
-                            <QrCode className="w-4 h-4" />
-                          </button>
-                        </div>
                       </td>
                     </tr>
                   )
@@ -712,125 +755,183 @@ export default function StockMovement() {
                 </label>
                 <CustomSelect
                   value={newMovement.type}
-                  onChange={(val) => setNewMovement({ ...newMovement, type: val })}
+                  onChange={(val) =>
+                    setNewMovement((prev) => ({
+                      ...prev,
+                      type: val,
+                      toLocation: '',
+                    }))
+                  }
                   options={newMovementTypeOptions}
                   zIndexClass="z-40"
                 />
               </div>
 
-              {/* Source Bin Selection (Searchable) */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Source Origin Bin (Occupied Bin) <span className="text-rose-500">*</span>
-                </label>
-                {occupiedBins.length > 0 ? (
-                  <CustomSelect
-                    value={newMovement.fromLocation}
-                    onChange={(val) => handleSelectSourceBin(val)}
-                    options={occupiedBinOptions}
-                    placeholder="-- Search & Select Source Bin --"
-                    zIndexClass="z-30"
-                  />
-                ) : (
-                  <input
-                    type="text"
-                    required
-                    value={newMovement.fromLocation}
-                    onChange={(e) => setNewMovement({ ...newMovement, fromLocation: e.target.value })}
-                    placeholder="e.g. SH-01-RK-01-R1-C1"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
-                  />
-                )}
-              </div>
+              {newMovement.type === 'Swap' ? (
+                <>
+                  {/* Bin A (Occupied) */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      First Bin to Swap (Bin A) <span className="text-rose-500">*</span>
+                    </label>
+                    <CustomSelect
+                      value={newMovement.fromLocation}
+                      onChange={(val) => handleSelectSourceBin(val)}
+                      options={occupiedBinOptions}
+                      placeholder="-- Select First Occupied Bin --"
+                      zIndexClass="z-30"
+                    />
+                  </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Commodity / Product <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newMovement.productName}
-                    onChange={(e) => setNewMovement({ ...newMovement, productName: e.target.value })}
-                    placeholder="e.g. Basmati Rice"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Batch Identifier <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newMovement.batchNo}
-                    onChange={(e) => setNewMovement({ ...newMovement, batchNo: e.target.value })}
-                    placeholder="e.g. BTH-11241"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* Destination Bin Selection */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Destination Target Bin <span className="text-rose-500">*</span>
-                </label>
-                {emptyBins.length > 0 ? (
-                  <div className="space-y-1.5">
+                  {/* Bin B (Occupied) */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Second Bin to Swap (Bin B) <span className="text-rose-500">*</span>
+                    </label>
                     <CustomSelect
                       value={newMovement.toLocation}
                       onChange={(val) => setNewMovement({ ...newMovement, toLocation: val })}
-                      options={emptyBinOptions}
-                      placeholder="-- Search & Select Empty Destination Bin --"
+                      options={occupiedBinOptions.filter((o) => o.value !== newMovement.fromLocation)}
+                      placeholder="-- Select Second Occupied Bin --"
                       zIndexClass="z-20"
                     />
+                  </div>
+
+                  {newMovement.fromLocation && newMovement.toLocation && (
+                    <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs space-y-1">
+                      <div className="font-bold text-indigo-900">Swap Preview:</div>
+                      <div className="text-indigo-800">
+                        <span className="font-mono font-bold">{newMovement.fromLocation}</span> (
+                        {occupiedBins.find((b) => b.code === newMovement.fromLocation)?.productName || 'Item A'} —{' '}
+                        {occupiedBins.find((b) => b.code === newMovement.fromLocation)?.currentStock || 0} qty)
+                        <span className="mx-2 font-bold">⇄</span>
+                        <span className="font-mono font-bold">{newMovement.toLocation}</span> (
+                        {occupiedBins.find((b) => b.code === newMovement.toLocation)?.productName || 'Item B'} —{' '}
+                        {occupiedBins.find((b) => b.code === newMovement.toLocation)?.currentStock || 0} qty)
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  {/* Source Bin Selection (Searchable) */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Source Origin Bin (Occupied Bin) <span className="text-rose-500">*</span>
+                    </label>
+                    {occupiedBins.length > 0 ? (
+                      <CustomSelect
+                        value={newMovement.fromLocation}
+                        onChange={(val) => handleSelectSourceBin(val)}
+                        options={occupiedBinOptions}
+                        placeholder="-- Search & Select Source Bin --"
+                        zIndexClass="z-30"
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        required
+                        value={newMovement.fromLocation}
+                        onChange={(e) => setNewMovement({ ...newMovement, fromLocation: e.target.value })}
+                        placeholder="e.g. SH-01-RK-01-R1-C1"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Commodity / Product <span className="text-rose-500">*</span>
+                    </label>
                     <input
                       type="text"
-                      placeholder="Or enter custom bin / staging bay name..."
-                      value={newMovement.toLocation}
-                      onChange={(e) => setNewMovement({ ...newMovement, toLocation: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-mono text-slate-700 focus:outline-none focus:bg-white"
+                      required
+                      readOnly={Boolean(newMovement.fromLocation)}
+                      disabled={Boolean(newMovement.fromLocation)}
+                      value={newMovement.productName}
+                      onChange={(e) => setNewMovement({ ...newMovement, productName: e.target.value })}
+                      placeholder="Select a Source Bin to auto-fill product"
+                      className={`w-full border border-slate-200 rounded-xl p-2 text-xs font-semibold ${
+                        newMovement.fromLocation
+                          ? 'bg-slate-100 text-slate-600 cursor-not-allowed'
+                          : 'bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white'
+                      }`}
                     />
                   </div>
-                ) : (
-                  <input
-                    type="text"
-                    required
-                    value={newMovement.toLocation}
-                    onChange={(e) => setNewMovement({ ...newMovement, toLocation: e.target.value })}
-                    placeholder="e.g. SH-01-RK-01-R1-C4 or Staging Bay 1"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-mono font-bold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
-                  />
-                )}
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Quantity to Move *</label>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    value={newMovement.quantity}
-                    onChange={(e) => setNewMovement({ ...newMovement, quantity: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
-                  />
-                </div>
+                  {/* Destination Bin Selection (Single Dropdown, no duplicate input) */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Destination Target Bin <span className="text-rose-500">*</span>
+                    </label>
+                    {emptyBins.length > 0 ? (
+                      <CustomSelect
+                        value={newMovement.toLocation}
+                        onChange={(val) => setNewMovement({ ...newMovement, toLocation: val })}
+                        options={emptyBinOptions}
+                        placeholder="-- Search & Select Empty Destination Bin --"
+                        zIndexClass="z-20"
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        required
+                        value={newMovement.toLocation}
+                        onChange={(e) => setNewMovement({ ...newMovement, toLocation: e.target.value })}
+                        placeholder="e.g. SH-01-RK-01-R1-C4"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-mono font-bold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
+                      />
+                    )}
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Packaging Summary</label>
-                  <input
-                    type="text"
-                    value={newMovement.packagingSummary}
-                    onChange={(e) => setNewMovement({ ...newMovement, packagingSummary: e.target.value })}
-                    placeholder="e.g. 5 Bags @ 25kg"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
-                  />
-                </div>
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Available Qty in Bin</label>
+                      <input
+                        type="text"
+                        readOnly
+                        disabled
+                        value={
+                          newMovement.fromLocation
+                            ? `${newMovement.availableStock ?? (occupiedBins.find((b) => b.code === newMovement.fromLocation)?.currentStock || 0)} ${newMovement.unit || 'Kg'}`
+                            : '—'
+                        }
+                        className="w-full bg-slate-100 border border-slate-200 rounded-xl p-2 text-xs font-bold text-slate-600 cursor-not-allowed"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Quantity to Move *</label>
+                      <input
+                        type="number"
+                        required
+                        min="1"
+                        max={newMovement.availableStock || undefined}
+                        value={newMovement.quantity}
+                        onChange={(e) => setNewMovement({ ...newMovement, quantity: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Packaging Summary</label>
+                      <input
+                        type="text"
+                        readOnly={Boolean(newMovement.fromLocation)}
+                        disabled={Boolean(newMovement.fromLocation)}
+                        value={newMovement.packagingSummary}
+                        onChange={(e) => setNewMovement({ ...newMovement, packagingSummary: e.target.value })}
+                        placeholder="Auto-filled"
+                        className={`w-full border border-slate-200 rounded-xl p-2 text-xs ${
+                          newMovement.fromLocation
+                            ? 'bg-slate-100 text-slate-600 cursor-not-allowed'
+                            : 'bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white'
+                        }`}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Transfer Reason / Notes</label>
@@ -838,7 +939,7 @@ export default function StockMovement() {
                   type="text"
                   value={newMovement.reason}
                   onChange={(e) => setNewMovement({ ...newMovement, reason: e.target.value })}
-                  placeholder="e.g. Re-location to dispatch staging bay"
+                  placeholder="Enter transfer reason / notes..."
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
                 />
               </div>
@@ -925,9 +1026,12 @@ export default function StockMovement() {
             {activeModalTab === 'voucher' && (
               <div id="printable-movement-voucher" className="printable-area border border-slate-200 rounded-xl p-4 bg-white space-y-3.5 text-xs font-sans">
                 <div className="flex items-start justify-between border-b pb-2.5 border-slate-200">
-                  <div>
-                    <h4 className="text-xs font-black uppercase text-slate-900 tracking-wider">CENTRAL WAREHOUSE LOGISTICS</h4>
-                    <p className="text-[10px] text-slate-500">Intra-Depot Stock Relocation Voucher</p>
+                  <div className="flex items-center gap-2.5">
+                    <img src="/logo.png" alt="SmartDepot Control Logo" className="w-8 h-6 rounded object-cover border border-slate-200 shrink-0" />
+                    <div>
+                      <h4 className="text-xs font-black uppercase text-slate-900 tracking-wider">SMARTDEPOT CONTROL</h4>
+                      <p className="text-[10px] text-slate-500">Intra-Depot Stock Relocation Voucher</p>
+                    </div>
                   </div>
                   <div className="text-right font-mono text-[11px]">
                     <strong className="text-slate-900 block">{showDetailModal.refNo}</strong>
@@ -1006,8 +1110,12 @@ export default function StockMovement() {
             {/* VIEW 2: Physical Printable QR Sticker Tag (Matches Check-in / Put-Away Format Exactly) */}
             {activeModalTab === 'tag' && (
               <div id="printable-movement-tag" className="printable-area border-2 border-slate-900 rounded-xl p-4 bg-white space-y-2 text-center">
-                <div className="text-[9px] font-black uppercase tracking-wider text-slate-500">
-                  CENTRAL WAREHOUSE • RELOCATION / PALLET TAG
+                <div className="flex items-center justify-center gap-2 border-b border-slate-900 pb-1.5">
+                  <img src="/logo.png" alt="SmartDepot Control" className="w-6 h-6 rounded object-cover border border-slate-300" />
+                  <div className="text-left">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-900 leading-tight">SMARTDEPOT CONTROL</div>
+                    <div className="text-[8px] font-bold uppercase tracking-wider text-slate-500">ARMY SUPPLY DEPOT LUCKNOW</div>
+                  </div>
                 </div>
                 <div className="text-xl font-black font-mono tracking-widest text-slate-900 py-1 bg-slate-50 rounded border border-dashed border-slate-300">
                   {showDetailModal.toLocation}

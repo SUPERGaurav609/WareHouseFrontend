@@ -816,6 +816,7 @@ export default function DamageRejection() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50/75 border-b border-slate-200/80 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+                <th className="py-3 px-4 text-center w-20">Actions</th>
                 <th className="py-3 px-4 w-12 text-center">#</th>
                 <th className="py-3 px-4 min-w-[130px]">Case Ref &amp; Date</th>
                 <th className="py-3 px-4 min-w-[190px]">Product &amp; Batch</th>
@@ -825,7 +826,6 @@ export default function DamageRejection() {
                 <th className="py-3 px-4 min-w-[120px] text-right">Packaging Eqv</th>
                 <th className="py-3 px-4 min-w-[160px]">Root Cause &amp; Reporter</th>
                 <th className="py-3 px-4 min-w-[110px] text-center">Status</th>
-                <th className="py-3 px-4 text-center w-20">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -840,6 +840,16 @@ export default function DamageRejection() {
               ) : (
                 paginatedCases.map((row, idx) => (
                   <tr key={row.id} className="hover:bg-rose-50/20 transition">
+                    <td className="py-3.5 px-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowDetailsModal(row)}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                        title="View Incident Details"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
                     <td className="py-3.5 px-4 text-center text-slate-400 font-bold">
                       {(currentPage - 1) * perPage + idx + 1}
                     </td>
@@ -899,16 +909,6 @@ export default function DamageRejection() {
                       >
                         {row.status}
                       </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setShowDetailsModal(row)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
-                        title="View Incident Details"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
                     </td>
                   </tr>
                 ))

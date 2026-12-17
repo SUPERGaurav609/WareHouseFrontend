@@ -14,7 +14,7 @@ export function AppProvider({ children }) {
       if (saved) {
         const parsed = JSON.parse(saved)
         if (parsed?.name && /admin/i.test(parsed.name)) {
-          parsed.name = 'Warehouse Manager'
+          parsed.name = 'Software Admin'
         }
         if (parsed?.userId && /admin/i.test(parsed.userId)) {
           parsed.userId = 'WMS-MGR-001'

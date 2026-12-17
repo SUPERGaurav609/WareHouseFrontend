@@ -776,6 +776,7 @@ export default function ExportReports() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50/75 border-b border-slate-200/80 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+                <th className="py-3 px-4 w-24 text-center">Action</th>
                 <th className="py-3 px-4 w-12 text-center">#</th>
                 <th className="py-3 px-4 min-w-[220px]">Export File Name</th>
                 <th className="py-3 px-4 min-w-[170px]">Dataset Module</th>
@@ -783,7 +784,6 @@ export default function ExportReports() {
                 <th className="py-3 px-4 min-w-[120px] text-right">Records Count</th>
                 <th className="py-3 px-4 min-w-[140px]">Generated At</th>
                 <th className="py-3 px-4 min-w-[130px]">Operator</th>
-                <th className="py-3 px-4 w-24 text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -796,6 +796,16 @@ export default function ExportReports() {
               ) : (
                 recentExports.map((row, idx) => (
                   <tr key={row.id} className="hover:bg-slate-50/60 transition">
+                    <td className="py-3 px-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => triggerToast(`Manifest ${row.fileName} logged in verified audit history.`)}
+                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 transition cursor-pointer"
+                        title="Manifest audit details"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
                     <td className="py-3 px-4 text-center text-slate-400 font-mono text-[11px]">
                       {idx + 1}
                     </td>
@@ -826,16 +836,6 @@ export default function ExportReports() {
                     </td>
                     <td className="py-3 px-4 text-slate-600 font-medium">
                       {row.officer}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => triggerToast(`Manifest ${row.fileName} logged in verified audit history.`)}
-                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 transition cursor-pointer"
-                        title="Manifest audit details"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                      </button>
                     </td>
                   </tr>
                 ))

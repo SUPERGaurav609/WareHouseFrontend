@@ -462,6 +462,7 @@ export default function ProductEntry() {
           <table className="w-full text-left text-sm min-w-[1100px]">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                <th className="py-3.5 px-5 text-left w-28">Actions</th>
                 <th className="py-3.5 px-3 w-10 text-center">#</th>
                 <th className="py-3.5 px-4 w-32">SKU / Code</th>
                 <th className="py-3.5 px-4 min-w-[240px]">Product Name &amp; Brand</th>
@@ -472,7 +473,6 @@ export default function ProductEntry() {
                 <th className="py-3.5 px-4 w-28 text-right">Stock</th>
                 <th className="py-3.5 px-4 w-28 text-right">Reorder</th>
                 <th className="py-3.5 px-4 text-center w-28">Status</th>
-                <th className="py-3.5 px-5 text-right w-28">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -497,6 +497,18 @@ export default function ProductEntry() {
                   const esl = getEslInfo(p)
                   return (
                   <tr key={p._id || p.id || idx} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-3.5 px-5 text-left whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(p)}
+                          className="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 transition cursor-pointer shadow-2xs"
+                          title="Edit Product"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                     <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs font-semibold">
                       {idx + 1}
                     </td>
@@ -556,26 +568,6 @@ export default function ProductEntry() {
                       >
                         {p.status}
                       </span>
-                    </td>
-                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEdit(p)}
-                          className="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 transition cursor-pointer shadow-2xs"
-                          title="Edit Product"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteProduct(p._id, p.name)}
-                          className="p-1.5 rounded-lg bg-slate-50 hover:bg-rose-600 text-slate-500 hover:text-white border border-slate-200 hover:border-rose-600 transition cursor-pointer shadow-2xs"
-                          title="Delete Product"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
                     </td>
                   </tr>
                 )})

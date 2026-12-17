@@ -510,6 +510,7 @@ export default function LabReports() {
           <table className="w-full text-left text-xs divide-y divide-slate-200">
             <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
               <tr>
+                <th className="py-3.5 px-4 text-center w-28">Actions</th>
                 <th className="py-3.5 px-4 w-12 text-center">#</th>
                 <th className="py-3.5 px-4 min-w-[125px]">Report No.</th>
                 <th className="py-3.5 px-4 min-w-[120px]">Sample ID</th>
@@ -519,7 +520,6 @@ export default function LabReports() {
                 <th className="py-3.5 px-4 min-w-[110px]">Tested On</th>
                 <th className="py-3.5 px-4 text-center min-w-[110px]">Result</th>
                 <th className="py-3.5 px-4 min-w-[150px]">Approved By</th>
-                <th className="py-3.5 px-4 text-center w-28">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -542,6 +542,31 @@ export default function LabReports() {
               ) : (
                 paginatedReports.map((row, idx) => (
                   <tr key={row.id} className="hover:bg-slate-50/80 transition">
+                    <td className="py-3.5 px-4 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowCertModal(row)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition"
+                          title="View Certificate of Analysis (CoA)"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowCertModal(row)
+                            setTimeout(() => {
+                              printSpecificElement('#printable-lab-report-cert', `CoA Report - ${row.reportNo}`)
+                            }, 300)
+                          }}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition"
+                          title="Print Quality Certificate"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                     <td className="py-3.5 px-4 text-center text-slate-400 font-bold text-[11px]">
                       {(currentPage - 1) * perPage + idx + 1}
                     </td>
@@ -585,31 +610,6 @@ export default function LabReports() {
                     </td>
                     <td className="py-3.5 px-4 text-slate-700 font-medium">
                       {row.approvedBy}
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setShowCertModal(row)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition"
-                          title="View Certificate of Analysis (CoA)"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowCertModal(row)
-                            setTimeout(() => {
-                              printSpecificElement('#printable-lab-report-cert', `CoA Report - ${row.reportNo}`)
-                            }, 300)
-                          }}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition"
-                          title="Print Quality Certificate"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
                     </td>
                   </tr>
                 ))
@@ -808,10 +808,13 @@ export default function LabReports() {
             {/* Printable Certificate Layout */}
             <div id="printable-lab-report-cert" className="printable-area border border-slate-200 rounded-xl p-5 bg-slate-50/50 space-y-4 text-xs font-sans">
               <div className="flex items-start justify-between border-b pb-3 border-slate-200">
-                <div>
-                  <h2 className="text-sm font-black text-slate-900 uppercase">CENTRAL WAREHOUSE LOGISTICS</h2>
-                  <p className="text-[11px] text-slate-500">Quality Assurance Depository & Testing Division</p>
-                  <p className="text-[10px] text-slate-400 font-mono mt-0.5">Report Ref: {showCertModal.reportNo} • Sample: {showCertModal.sampleId}</p>
+                <div className="flex items-center gap-3">
+                  <img src="/logo.png" alt="SmartDepot Control Logo" className="w-10 h-8 rounded-lg object-cover border border-slate-200 shrink-0" />
+                  <div>
+                    <h2 className="text-sm font-black text-slate-900 uppercase">SMARTDEPOT CONTROL</h2>
+                    <p className="text-[11px] text-slate-500">Quality Assurance Depository & Testing Division</p>
+                    <p className="text-[10px] text-slate-400 font-mono mt-0.5">Report Ref: {showCertModal.reportNo} • Sample: {showCertModal.sampleId}</p>
+                  </div>
                 </div>
                 <div className="text-right">
                   <span

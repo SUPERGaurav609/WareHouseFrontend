@@ -31,6 +31,51 @@ export function printSpecificElement(target, title = 'Warehouse Document', custo
     stylesHtml += node.outerHTML
   })
 
+  const targetSelector = typeof target === 'string' ? target : ''
+  const isStickerTag =
+    targetSelector.includes('qr') ||
+    targetSelector.includes('tag')
+
+  const defaultLayoutStyle = isStickerTag
+    ? `
+      @page {
+        size: 4in 4in !important;
+        margin: 0 !important;
+      }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 4in !important;
+        height: 4in !important;
+        background: #ffffff !important;
+      }
+      .printable-area {
+        width: 4in !important;
+        height: 4in !important;
+        max-width: 4in !important;
+        max-height: 4in !important;
+        margin: 0 !important;
+        border: 2px solid #000000 !important;
+        border-radius: 6px !important;
+        padding: 12px 14px !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        background: #ffffff !important;
+      }
+    `
+    : `
+      @page {
+        size: A4 portrait !important;
+        margin: 10mm !important;
+      }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+      }
+    `
+
   // Write content to iframe document
   doc.write(`
     <!DOCTYPE html>
@@ -47,8 +92,6 @@ export function printSpecificElement(target, title = 'Warehouse Document', custo
             box-sizing: border-box !important;
           }
           html, body {
-            margin: 0 !important;
-            padding: 12px !important;
             background: #ffffff !important;
             color: #0f172a !important;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
@@ -56,11 +99,7 @@ export function printSpecificElement(target, title = 'Warehouse Document', custo
           .no-print, button {
             display: none !important;
           }
-          @page {
-            margin: 8mm;
-            size: auto;
-          }
-          ${customPageStyle}
+          ${customPageStyle || defaultLayoutStyle}
         </style>
       </head>
       <body>

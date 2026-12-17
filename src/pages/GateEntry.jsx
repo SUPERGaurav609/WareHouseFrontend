@@ -118,8 +118,8 @@ export default function GateEntry() {
   // Gate Out Confirmation Modal State
   const [gateOutConfirmModal, setGateOutConfirmModal] = useState(null)
   const [gateOutRemark, setGateOutRemark] = useState('')
-  const [gateOutOfficerName, setGateOutOfficerName] = useState('Security Officer')
-  const [gateOutOfficerId, setGateOutOfficerId] = useState('SEC-01')
+  const [gateOutOfficerName, setGateOutOfficerName] = useState('')
+  const [gateOutOfficerId, setGateOutOfficerId] = useState('')
   const [forceBypassGateOut, setForceBypassGateOut] = useState(false)
 
   // Form state
@@ -131,7 +131,7 @@ export default function GateEntry() {
   const [challanNo, setChallanNo] = useState('')
   const [poNumber, setPoNumber] = useState('')
   const [purpose, setPurpose] = useState('Goods Delivery (GRN Inward)')
-  const [assignedBay, setAssignedBay] = useState('Bay 1 (Shed 1: Grains & Bulk Pulses - SH-01)')
+  const [assignedBay, setAssignedBay] = useState('')
   const [officerRemark, setOfficerRemark] = useState('')
   const [materialItems, setMaterialItems] = useState([EMPTY_ITEM()])
   const [backendshades, setBackendshades] = useState([])
@@ -174,7 +174,12 @@ export default function GateEntry() {
 
   const gateProductOptions = useMemo(() => {
     return [
-      { value: '', label: `-- Select Product (${filteredProductsForBay.length} for this Bay) --` },
+      {
+        value: '',
+        label: assignedBay
+          ? `-- Select Product (${filteredProductsForBay.length} for this Bay) --`
+          : `-- Select Product (${filteredProductsForBay.length}) --`,
+      },
       ...filteredProductsForBay.map((p) => ({
         value: p.sku,
         label: `${p.name} (${p.sku})`,
@@ -497,7 +502,7 @@ export default function GateEntry() {
     setChallanNo('')
     setPoNumber('')
     setPurpose('Goods Delivery (GRN Inward)')
-    setAssignedBay(bayOptions[0] || 'Bay 1 (Shed 1: Grains & Bulk Pulses - SH-01)')
+    setAssignedBay('')
     setOfficerRemark('')
     setMaterialItems([EMPTY_ITEM()])
   }
@@ -518,7 +523,13 @@ export default function GateEntry() {
       return
     }
 
-    // 3. Officer Remark check
+    // 3. Bay validation
+    if (!assignedBay) {
+      triggerToast('Please select an Assigned Unloading Bay.', 'error')
+      return
+    }
+
+    // 4. Officer Remark check
     if (!officerRemark.trim()) {
       triggerToast('Gate Officer Remark is mandatory', 'error')
       return
@@ -553,28 +564,7 @@ export default function GateEntry() {
           assignedBay,
           officerRemark: officerRemark.trim(),
           remarks: officerRemark.trim(),
-          materialItems: materialItems.map(({ id, productSku, ...rest }) => {
-            const prod = products.find((p) => p.sku === productSku)
-            const packs = Number(rest.packageQty) || 0
-            const loose = Number(rest.looseQty) || 0
-            const ratio = prod?.conversionRatio || prod?.packSize || 1
-            const totalBase = (packs * ratio) + loose
-            const maxU = prod ? (prod.maxUnit || prod.outerPackaging || 'Carton') : 'Carton'
-            const minU = prod ? (prod.minUnit || prod.baseUnit || 'Packet') : 'Packet'
-            return {
-              ...rest,
-              product: prod?.name || productSku || 'General Material',
-              sku: productSku,
-              packageQty: packs,
-              looseQty: loose,
-              packagingUnit: maxU,
-              maxUnit: maxU,
-              minUnit: minU,
-              packSize: ratio,
-              totalBaseQty: totalBase,
-              baseUnit: minU,
-            }
-          }),
+          materialItems: [],
           status: 'Waiting at Gate',
         }),
       })
@@ -593,14 +583,9 @@ export default function GateEntry() {
   // Handle Gate Out with Confirmation
   const handleOpenGateOutModal = (entry) => {
     setGateOutConfirmModal(entry)
-    const inward = getGateEntryInwardStatus(entry)
-    if (inward.canGateOut) {
-      setGateOutRemark(`Vehicle unloaded and inspected. GRN (${inward.grn?.grnNo || 'Verified'}) put-away completed. Cleared for exit from ${entry.assignedBay}.`)
-    } else {
-      setGateOutRemark(`Gate Out Clearance Notice: ${inward.reason}`)
-    }
-    setGateOutOfficerName('Security Officer')
-    setGateOutOfficerId('SEC-01')
+    setGateOutRemark('')
+    setGateOutOfficerName('')
+    setGateOutOfficerId('')
     setForceBypassGateOut(false)
   }
 
@@ -665,8 +650,7 @@ export default function GateEntry() {
             <Truck className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">Gate Entry &amp; Vehicle Clearance</h1>
-            <p className="text-sm text-slate-500 mt-0.5">Vehicle check-in, bay allocation &amp; gate pass management</p>
+            <h1 className="text-xl font-bold text-slate-900">Vehicle Entry</h1>
           </div>
         </div>
         <Link
@@ -849,128 +833,10 @@ export default function GateEntry() {
             </div>
           </div>
 
-          {/* Material Items */}
-          <div className="bg-white rounded-2xl p-5 sm:p-7 border border-slate-200 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Package className="w-4 h-4 text-indigo-600" /> 3. Declared Material &amp; Packages (Non-Negative Limits)
-              </h3>
-              <button
-                type="button"
-                onClick={handleAddItem}
-                className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add Item
-              </button>
-            </div>
-            <div className="overflow-x-auto rounded-xl border border-slate-100">
-              <table className="w-full text-left text-sm min-w-[680px]">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-600 text-xs uppercase tracking-wider font-bold">
-                    <th className="py-3 px-3 w-8 text-center">#</th>
-                    <th className="py-3 px-3">Product Description</th>
-                    <th className="py-3 px-3 w-28">Packs (Max Unit)</th>
-                    <th className="py-3 px-3 w-24">Loose Units</th>
-                    <th className="py-3 px-3 w-44">Packaging Unit</th>
-                    <th className="py-3 px-3 w-36">Expiry / ESL</th>
-                    <th className="py-3 px-3 w-40">Base Estimate</th>
-                    <th className="py-3 px-3 w-32">Item Remarks</th>
-                    <th className="py-3 px-3 w-8"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 bg-white">
-                  {materialItems.map((item, idx) => {
-                    const selectedProd = products.find((p) => p.sku === item.productSku)
-                    const esl = selectedProd ? getEslInfo(selectedProd) : null
-                    return (
-                      <tr key={item.id}>
-                        <td className="py-3 px-3 text-slate-400 font-mono text-xs text-center">{idx + 1}</td>
-                        <td className="py-3 px-3 min-w-[260px]">
-                          <SearchableSelect
-                            value={item.productSku}
-                            onChange={(val) => handleItemChange(item.id, 'productSku', val)}
-                            options={gateProductOptions}
-                            placeholder="Select Product..."
-                            zIndexClass="z-40"
-                          />
-                        </td>
-                        <td className="py-3 px-3">
-                          <input
-                            type="number"
-                            min="0"
-                            max="50000"
-                            value={item.packageQty}
-                            onChange={(e) => handleItemChange(item.id, 'packageQty', e.target.value)}
-                            placeholder="0"
-                            className="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold font-mono focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                          />
-                        </td>
-                        <td className="py-3 px-3">
-                          <input
-                            type="number"
-                            min="0"
-                            max="50000"
-                            value={item.looseQty ?? '0'}
-                            onChange={(e) => handleItemChange(item.id, 'looseQty', e.target.value)}
-                            placeholder="0"
-                            className="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold font-mono focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                          />
-                        </td>
-                        <td className="py-3 px-3">
-                          <span className="text-xs font-semibold text-slate-700 bg-slate-50 px-2 py-1.5 rounded-md border border-slate-200 block truncate">
-                            {selectedProd
-                              ? `${selectedProd.maxUnit || selectedProd.outerPackaging || 'Carton'} (1=${selectedProd.conversionRatio || selectedProd.packSize || 1} ${selectedProd.minUnit || selectedProd.baseUnit || 'Packet'})`
-                              : 'Standard Packaging'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3">
-                          {esl ? (
-                            <div className="flex flex-col gap-0.5">
-                              <span className="text-[11px] font-mono font-bold text-slate-800">{esl.expiryFormatted}</span>
-                              <span className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded border w-max ${esl.badgeColor}`}>
-                                {esl.eslText}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-slate-400 text-xs">—</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3">
-                          <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-2 py-1 rounded-md border border-emerald-200 block truncate font-mono">
-                            {item.baseUnitEstimate || 'Auto-calc'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3">
-                          <input
-                            type="text"
-                            value={item.remarks}
-                            onChange={(e) => handleItemChange(item.id, 'remarks', e.target.value)}
-                            placeholder="Notes..."
-                            className="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                          />
-                        </td>
-                        <td className="py-3 px-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItem(item.id)}
-                            disabled={materialItems.length === 1}
-                            className="text-slate-400 hover:text-rose-600 disabled:opacity-30 cursor-pointer p-1 rounded hover:bg-rose-50 transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
           {/* Mandatory Gate Officer Remark & Submit */}
           <div className="bg-white rounded-2xl p-5 sm:p-7 border border-slate-200 shadow-sm space-y-4">
             <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-indigo-600" /> 4. Security Gate Officer Verification &amp; Mandatory Remarks
+              <ShieldCheck className="w-4 h-4 text-indigo-600" /> 3. Remark
             </h3>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <input
@@ -978,7 +844,7 @@ export default function GateEntry() {
                 required
                 value={officerRemark}
                 onChange={(e) => setOfficerRemark(e.target.value)}
-                placeholder="Gate officer verification remarks (MANDATORY: e.g. Seal verified, driver ID checked, bay allocated)..."
+                placeholder="Remark..."
                 className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
               />
               <div className="flex gap-3 shrink-0">
@@ -1043,15 +909,14 @@ export default function GateEntry() {
               <table className="w-full text-left text-sm min-w-[1050px]">
                 <thead>
                   <tr className="bg-slate-50/70 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                    <th className="py-4 px-4 text-left">Actions</th>
                     <th className="py-4 px-4">Pass No.</th>
                     <th className="py-4 px-4">Vehicle</th>
                     <th className="py-4 px-4">Driver</th>
                     <th className="py-4 px-4">Supplier / Challan</th>
-                    <th className="py-4 px-4">Main Commodity (Max Qty)</th>
                     <th className="py-4 px-4">Bay</th>
                     <th className="py-4 px-4">In Time</th>
                     <th className="py-4 px-4 text-center">Inward &amp; Clearance Status</th>
-                    <th className="py-4 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
@@ -1059,6 +924,30 @@ export default function GateEntry() {
                     const inward = getGateEntryInwardStatus(v)
                     return (
                       <tr key={v._id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-4 px-4 text-left">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setActivePassModal(v)}
+                              className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+                            >
+                              Pass Slip
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenGateOutModal(v)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5 transition-colors shadow-xs ${
+                                inward.canGateOut
+                                  ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300'
+                              }`}
+                              title={inward.canGateOut ? 'Clear Vehicle for Exit' : inward.reason}
+                            >
+                              {inward.canGateOut ? <LogOut className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5 text-rose-500" />}
+                              <span>Gate Out</span>
+                            </button>
+                          </div>
+                        </td>
                         <td className="py-4 px-4 font-mono font-bold text-indigo-700">{v.passNumber}</td>
                         <td className="py-4 px-4">
                           <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
@@ -1073,34 +962,6 @@ export default function GateEntry() {
                         <td className="py-4 px-4">
                           <p className="font-medium text-slate-800">{v.supplier}</p>
                           <p className="text-xs text-slate-500 font-mono">Ref: {v.challanNo}</p>
-                        </td>
-                        <td className="py-4 px-4">
-                          {(() => {
-                            const main = getMainMaterialProduct(v)
-                            if (!main || (!main.name && main.qty === 0)) {
-                              return <span className="text-slate-400 text-xs">—</span>
-                            }
-                            return (
-                              <div className="space-y-1">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="font-semibold text-slate-900 text-xs leading-tight" title={main.name}>
-                                    {main.name}
-                                  </span>
-                                  {main.otherCount > 0 && (
-                                    <span className="text-[10px] font-bold px-1.5 py-0.5 bg-indigo-50 text-indigo-700 rounded-md border border-indigo-200 shrink-0">
-                                      +{main.otherCount} more
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-mono">
-                                  <span className="font-bold text-indigo-700 bg-indigo-50/80 px-2 py-0.5 rounded border border-indigo-100">
-                                    {main.qty} {main.unit}
-                                  </span>
-                                  {main.sku && <span className="text-slate-400 text-[10px]">({main.sku})</span>}
-                                </div>
-                              </div>
-                            )
-                          })()}
                         </td>
                         <td className="py-4 px-4 text-xs font-semibold text-slate-700 bg-slate-50">{v.assignedBay}</td>
                         <td className="py-4 px-4 text-xs font-mono text-slate-500">{fmt(v.inTime)}</td>
@@ -1128,44 +989,11 @@ export default function GateEntry() {
                                 <ArrowUpRight className="w-3 h-3" />
                               </Link>
                             )}
-                            {inward.stage === 'PENDING_PUTAWAY' && (
-                              <Link
-                                to="/put-away"
-                                className="text-[10px] text-amber-700 hover:text-amber-900 font-bold hover:underline flex items-center gap-0.5 mt-1"
-                              >
-                                <span>Check-In Bins</span>
-                                <ArrowUpRight className="w-3 h-3" />
-                              </Link>
-                            )}
                             {inward.stage === 'READY_FOR_OUT' && (
                               <span className="text-[10px] text-slate-500 font-mono mt-0.5">
                                 {inward.grn?.grnNo || 'GRN Verified'}
                               </span>
                             )}
-                          </div>
-                        </td>
-                        <td className="py-4 px-4 text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setActivePassModal(v)}
-                              className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer transition-colors"
-                            >
-                              Pass Slip
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenGateOutModal(v)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5 transition-colors shadow-xs ${
-                                inward.canGateOut
-                                  ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300'
-                              }`}
-                              title={inward.canGateOut ? 'Clear Vehicle for Exit' : inward.reason}
-                            >
-                              {inward.canGateOut ? <LogOut className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5 text-rose-500" />}
-                              <span>Gate Out</span>
-                            </button>
                           </div>
                         </td>
                       </tr>
@@ -1442,28 +1270,36 @@ export default function GateEntry() {
               <table className="w-full text-left text-sm min-w-[1100px]">
                 <thead>
                   <tr className="bg-slate-50/70 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                    <th className="py-4 px-4 text-left">Gate Pass</th>
                     <th className="py-4 px-4">Pass No.</th>
                     <th className="py-4 px-4">Vehicle</th>
                     <th className="py-4 px-4">Driver</th>
                     <th className="py-4 px-4">Supplier / Challan</th>
-                    <th className="py-4 px-4">Main Commodity (Max Qty)</th>
                     <th className="py-4 px-4">Officer Inward Remark</th>
                     <th className="py-4 px-4">In Time</th>
                     <th className="py-4 px-4">Out Time &amp; Officer</th>
                     <th className="py-4 px-4 text-center">Status</th>
-                    <th className="py-4 px-4 text-right">Gate Pass</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
                   {filteredLog.length === 0 ? (
                     <tr>
-                      <td colSpan="10" className="py-10 text-center text-slate-400">
+                      <td colSpan="9" className="py-10 text-center text-slate-400">
                         No records found
                       </td>
                     </tr>
                   ) : (
                   filteredLog.map((e) => (
                     <tr key={e._id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-4 px-4 text-left">
+                        <button
+                          type="button"
+                          onClick={() => setActivePassModal(e)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                        >
+                          <Printer className="w-3.5 h-3.5" /> View Slip
+                        </button>
+                      </td>
                       <td className="py-4 px-4 font-mono font-bold text-indigo-700">{e.passNumber}</td>
                       <td className="py-4 px-4 font-mono font-bold text-slate-900">
                         <span className="bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">{e.vehicleNumber}</span>
@@ -1475,40 +1311,6 @@ export default function GateEntry() {
                       <td className="py-4 px-4">
                         <p className="text-slate-800 font-medium">{e.supplier}</p>
                         <p className="text-xs text-slate-500 font-mono">Challan: {e.challanNo}</p>
-                      </td>
-                      <td className="py-4 px-4">
-                        {(() => {
-                          const main = getMainMaterialProduct(e)
-                          if (!main || (!main.name && main.qty === 0)) {
-                            return <span className="text-slate-400 text-xs">—</span>
-                          }
-                          return (
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-semibold text-slate-900 text-xs leading-tight" title={main.name}>
-                                  {main.name}
-                                </span>
-                                {main.otherCount > 0 && (
-                                  <span className="text-[10px] font-bold px-1.5 py-0.5 bg-indigo-50 text-indigo-700 rounded-md border border-indigo-200 shrink-0">
-                                    +{main.otherCount} more
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-mono">
-                                <span className="font-bold text-indigo-700 bg-indigo-50/80 px-2 py-0.5 rounded border border-indigo-100">
-                                  {main.qty} {main.unit}{main.looseQty > 0 ? ` + ${main.looseQty} Loose` : ''}
-                                </span>
-                                {main.sku && <span className="text-slate-400 text-[10px]">({main.sku})</span>}
-                              </div>
-                              {main.eslText && (
-                                <div className="text-[10px] text-slate-500 font-mono">
-                                  <span className="font-semibold text-slate-700">{main.eslText}</span>
-                                  <span className="text-slate-400"> • Exp: {main.expiryFormatted}</span>
-                                </div>
-                              )}
-                            </div>
-                          )
-                        })()}
                       </td>
                       <td className="py-4 px-4 text-xs text-slate-600 max-w-[200px] truncate" title={e.officerRemark || e.remarks}>
                         {e.officerRemark || e.remarks || '—'}
@@ -1543,15 +1345,6 @@ export default function GateEntry() {
                         >
                           {e.status}
                         </span>
-                      </td>
-                      <td className="py-4 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setActivePassModal(e)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors"
-                        >
-                          <Printer className="w-3.5 h-3.5" /> View Slip
-                        </button>
                       </td>
                     </tr>
                   ))
@@ -1804,12 +1597,10 @@ export default function GateEntry() {
             <div id="printable-gate-entry-pass" className="p-4 sm:p-5 font-sans bg-white">
               {/* Header */}
               <div className="border-b-2 border-slate-900 pb-3 mb-3 text-center">
-                <div className="flex items-center justify-center gap-2">
-                  <div className="w-6 h-6 rounded bg-slate-900 text-white flex items-center justify-center text-xs font-black">
-                    WH
-                  </div>
+                <div className="flex items-center justify-center gap-2.5">
+                  <img src="/logo.png" alt="SmartDepot Control Logo" className="w-8 h-6 rounded object-cover border border-slate-200" />
                   <h2 className="text-sm font-black tracking-wider uppercase text-slate-900">
-                    CENTRAL WAREHOUSE LOGISTICS
+                    SMARTDEPOT CONTROL
                   </h2>
                 </div>
                 <p className="text-[10px] font-bold text-slate-600 tracking-wider uppercase mt-0.5">

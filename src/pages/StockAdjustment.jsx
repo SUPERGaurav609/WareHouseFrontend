@@ -597,6 +597,7 @@ export default function StockAdjustment() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50/75 border-b border-slate-200/80 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+                <th className="py-3 px-4 text-center w-20">Actions</th>
                 <th className="py-3 px-4 w-12 text-center">#</th>
                 <th className="py-3 px-4 min-w-[130px]">Ref &amp; Timestamp</th>
                 <th className="py-3 px-4 min-w-[190px]">Product &amp; SKU</th>
@@ -606,7 +607,6 @@ export default function StockAdjustment() {
                 <th className="py-3 px-4 min-w-[130px] text-right">Packaging Delta</th>
                 <th className="py-3 px-4 min-w-[170px]">Reason &amp; Auditor</th>
                 <th className="py-3 px-4 min-w-[100px] text-center">Status</th>
-                <th className="py-3 px-4 text-center w-20">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -631,6 +631,16 @@ export default function StockAdjustment() {
               ) : (
                 paginatedAdjustments.map((row, idx) => (
                   <tr key={row.id} className="hover:bg-indigo-50/20 transition">
+                    <td className="py-3.5 px-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowDetailsModal(row)}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                        title="View Audit Record"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
                     <td className="py-3.5 px-4 text-center text-slate-400 font-bold">
                       {(currentPage - 1) * perPage + idx + 1}
                     </td>
@@ -684,16 +694,6 @@ export default function StockAdjustment() {
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         {row.status}
                       </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setShowDetailsModal(row)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
-                        title="View Audit Record"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
                     </td>
                   </tr>
                 ))

@@ -12,6 +12,7 @@ export default function SearchableSelect({
   disabled = false,
   className = '',
   zIndexClass = 'z-50',
+  dropUp = false,
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -120,7 +121,7 @@ export default function SearchableSelect({
       {/* Dropdown Menu */}
       {isOpen && (
         <div
-          className={`absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 ${zIndexClass} min-w-[200px] animate-in fade-in zoom-in-95 duration-100 flex flex-col z-[100]`}
+          className={`absolute left-0 right-0 ${dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 ${zIndexClass} min-w-[200px] animate-in fade-in zoom-in-95 duration-100 flex flex-col z-[100]`}
           style={{ maxHeight: '320px' }}
         >
           {/* Search Input Bar */}

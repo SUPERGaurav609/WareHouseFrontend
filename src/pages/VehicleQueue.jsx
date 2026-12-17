@@ -818,6 +818,7 @@ export default function VehicleQueue() {
             <table className="w-full text-left text-sm min-w-[1050px]">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                  <th className="py-3.5 px-5 text-left w-36">Action</th>
                   <th className="py-3.5 px-3 w-10 text-center">#</th>
                   <th className="py-3.5 px-4 w-28">Token / Pass</th>
                   <th className="py-3.5 px-4 min-w-[150px]">Vehicle Reg.</th>
@@ -828,7 +829,6 @@ export default function VehicleQueue() {
                   <th className="py-3.5 px-4 w-28">Arrived</th>
                   <th className="py-3.5 px-4 w-32">Wait Time</th>
                   <th className="py-3.5 px-4 text-center w-28">Status</th>
-                  <th className="py-3.5 px-5 text-right w-36">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -847,66 +847,7 @@ export default function VehicleQueue() {
                 ) : (
                   filteredVehicles.map((row, idx) => (
                     <tr key={row.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs font-semibold">
-                        {idx + 1}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-indigo-700 whitespace-nowrap">
-                        {row.tokenNo}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex flex-col">
-                          <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 w-fit whitespace-nowrap shadow-2xs text-xs">
-                            {row.vehicleNo}
-                          </span>
-                          <span className="text-[11px] text-slate-500 mt-0.5 truncate max-w-[160px]">
-                            {row.type}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <p className="font-bold text-slate-900">{row.driverName}</p>
-                        <p className="text-xs text-slate-500 font-mono">{row.driverPhone}</p>
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-700">
-                        <p className="font-medium text-slate-900 truncate max-w-[180px]">{row.supplier}</p>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span
-                          className={`text-xs font-semibold px-2 py-0.5 rounded-md border ${
-                            row.isIncoming
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-blue-50 text-blue-700 border-blue-200'
-                          }`}
-                        >
-                          {row.purpose}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs font-semibold text-slate-800 whitespace-nowrap">
-                        {row.bay}
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap font-medium">
-                        {row.arrivedAt}
-                      </td>
-                      <td className="py-3.5 px-4 text-xs whitespace-nowrap">
-                        <span className={getWaitingTimeClass(row.waitingTime)}>
-                          {row.waitingTime}
-                        </span>
-                        {row.isDelayed && (
-                          <span className="ml-1 text-[10px] bg-rose-100 text-rose-700 px-1 py-0.2 rounded font-bold">
-                            &gt;1h
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        <span
-                          className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${getStatusBadge(
-                            row.status
-                          )}`}
-                        >
-                          {row.status}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-5 text-right relative whitespace-nowrap">
+                      <td className="py-3.5 px-5 text-left relative whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
@@ -967,6 +908,65 @@ export default function VehicleQueue() {
                             </button>
                           </div>
                         )}
+                      </td>
+                      <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs font-semibold">
+                        {idx + 1}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-indigo-700 whitespace-nowrap">
+                        {row.tokenNo}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-col">
+                          <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 w-fit whitespace-nowrap shadow-2xs text-xs">
+                            {row.vehicleNo}
+                          </span>
+                          <span className="text-[11px] text-slate-500 mt-0.5 truncate max-w-[160px]">
+                            {row.type}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <p className="font-bold text-slate-900">{row.driverName}</p>
+                        <p className="text-xs text-slate-500 font-mono">{row.driverPhone}</p>
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-700">
+                        <p className="font-medium text-slate-900 truncate max-w-[180px]">{row.supplier}</p>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span
+                          className={`text-xs font-semibold px-2 py-0.5 rounded-md border ${
+                            row.isIncoming
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-blue-50 text-blue-700 border-blue-200'
+                          }`}
+                        >
+                          {row.purpose}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs font-semibold text-slate-800 whitespace-nowrap">
+                        {row.bay}
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap font-medium">
+                        {row.arrivedAt}
+                      </td>
+                      <td className="py-3.5 px-4 text-xs whitespace-nowrap">
+                        <span className={getWaitingTimeClass(row.waitingTime)}>
+                          {row.waitingTime}
+                        </span>
+                        {row.isDelayed && (
+                          <span className="ml-1 text-[10px] bg-rose-100 text-rose-700 px-1 py-0.2 rounded font-bold">
+                            &gt;1h
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                        <span
+                          className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${getStatusBadge(
+                            row.status
+                          )}`}
+                        >
+                          {row.status}
+                        </span>
                       </td>
                     </tr>
                   ))

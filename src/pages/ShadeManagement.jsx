@@ -245,6 +245,7 @@ export default function ShadeManagement() {
             <table className="w-full text-left text-xs divide-y divide-slate-200">
               <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                 <tr>
+                  <th className="py-3.5 px-4 text-center w-24">Actions</th>
                   <th className="py-3.5 px-4 w-12 text-center">#</th>
                   <th className="py-3.5 px-4 min-w-[90px]">Code</th>
                   <th className="py-3.5 px-4 min-w-[200px]">Shed Name</th>
@@ -252,12 +253,19 @@ export default function ShadeManagement() {
                   <th className="py-3.5 px-4 min-w-[180px]">Description</th>
                   <th className="py-3.5 px-4 min-w-[160px]">Manager</th>
                   <th className="py-3.5 px-4 text-center min-w-[100px]">Status</th>
-                  <th className="py-3.5 px-4 text-center w-24">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
                 {filteredshades.map((row, idx) => (
                   <tr key={row._id} className="hover:bg-slate-50/80 transition">
+                    <td className="py-3.5 px-4 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button type="button" onClick={() => handleOpenEdit(row)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition" title="Edit">
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                     <td className="py-3.5 px-4 text-center text-slate-400 font-bold text-[11px]">{idx + 1}</td>
                     <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{row.code}</td>
                     <td className="py-3.5 px-4 font-semibold text-slate-800">{row.name}</td>
@@ -268,18 +276,6 @@ export default function ShadeManagement() {
                       <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${row.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : row.status === 'Maintenance' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
                         {row.status}
                       </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button type="button" onClick={() => handleOpenEdit(row)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition" title="Edit">
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button type="button" onClick={() => setDeleteConfirm(row)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition" title="Delete">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
                     </td>
                   </tr>
                 ))}

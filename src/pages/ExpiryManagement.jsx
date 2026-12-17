@@ -749,6 +749,7 @@ export default function ExpiryManagement() {
           <table className="w-full text-left text-xs divide-y divide-slate-200">
             <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
               <tr>
+                <th className="py-3.5 px-4 text-center w-28">Actions</th>
                 <th className="py-3.5 px-4 min-w-[125px]">Batch / SKU</th>
                 <th className="py-3.5 px-4 min-w-[220px]">Product Description</th>
                 <th className="py-3.5 px-4 min-w-[140px]">Bin Location</th>
@@ -757,7 +758,6 @@ export default function ExpiryManagement() {
                 <th className="py-3.5 px-4 text-right min-w-[120px]">Stock Quantity</th>
                 <th className="py-3.5 px-4 text-right min-w-[120px]">FEFO Priority</th>
                 <th className="py-3.5 px-4 text-center min-w-[110px]">Quarantine</th>
-                <th className="py-3.5 px-4 text-center w-28">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -782,6 +782,31 @@ export default function ExpiryManagement() {
                       }`}
                     >
                       {/* Batch & SKU */}
+                      <td className="py-3.5 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setShowDetailModal(row)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition cursor-pointer"
+                            title="View Expiry Details"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowDetailModal(row)
+                              setTimeout(() => {
+                                printSpecificElement('#printable-expiry-batch-slip', `Expiry Audit - ${row.batchNo}`)
+                              }, 300)
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition cursor-pointer"
+                            title="Print Batch Expiry Slip"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
                       <td className="py-3.5 px-4">
                         <div className="font-mono font-bold text-slate-900">{row.batchNo}</div>
                         <div className="text-[10px] text-slate-500 font-mono">{row.sku}</div>
@@ -878,31 +903,6 @@ export default function ExpiryManagement() {
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setShowDetailModal(row)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition cursor-pointer"
-                            title="View Expiry Details"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowDetailModal(row)
-                              setTimeout(() => {
-                                printSpecificElement('#printable-expiry-batch-slip', `Expiry Audit - ${row.batchNo}`)
-                              }, 300)
-                            }}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition cursor-pointer"
-                            title="Print Batch Expiry Slip"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
                     </tr>
                   )
                 })

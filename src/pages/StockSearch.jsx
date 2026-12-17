@@ -546,6 +546,7 @@ export default function StockSearch() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50/75 border-b border-slate-200/80 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+                <th className="py-3 px-4 text-center w-24">Actions</th>
                 <th className="py-3 px-4 w-10 text-center">
                   <input
                     type="checkbox"
@@ -562,7 +563,6 @@ export default function StockSearch() {
                 <th className="py-3 px-4 min-w-[120px] text-center">Lab Clearance</th>
                 <th className="py-3 px-4 min-w-[130px]">Expiry Date / ESL</th>
                 <th className="py-3 px-4 min-w-[100px] text-center">Availability</th>
-                <th className="py-3 px-4 text-center w-24">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -589,6 +589,26 @@ export default function StockSearch() {
                   const isChecked = selectedRows.includes(row.id)
                   return (
                     <tr key={row.id} className={`hover:bg-indigo-50/20 transition ${isChecked ? 'bg-indigo-50/30' : ''}`}>
+                      <td className="py-3.5 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setShowDetailsModal(row)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                            title="View Details"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowQrModal(row)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                            title="Print QR Tag"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
                       <td className="py-3.5 px-4 text-center">
                         <input
                           type="checkbox"
@@ -653,26 +673,6 @@ export default function StockSearch() {
                         >
                           {row.status}
                         </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setShowDetailsModal(row)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
-                            title="View Details"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowQrModal(row)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
-                            title="Print QR Tag"
-                          >
-                            <QrCode className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
                       </td>
                     </tr>
                   )

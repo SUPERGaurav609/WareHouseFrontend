@@ -994,6 +994,7 @@ export default function Reports() {
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-slate-50/75 border-b border-slate-200/80 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+                  <th className="py-3 px-4 min-w-[140px] text-center">Actions</th>
                   <th className="py-3 px-4 w-12 text-center">#</th>
                   <th className="py-3 px-4 min-w-[220px]">Report Name &amp; Code</th>
                   <th className="py-3 px-4 min-w-[150px]">Operational Module</th>
@@ -1001,7 +1002,6 @@ export default function Reports() {
                   <th className="py-3 px-4 min-w-[120px] text-right">Records Count</th>
                   <th className="py-3 px-4 min-w-[140px]">Last Generated</th>
                   <th className="py-3 px-4 min-w-[120px] text-center">Formats</th>
-                  <th className="py-3 px-4 min-w-[140px] text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1017,6 +1017,33 @@ export default function Reports() {
                   const globalIdx = (currentPage - 1) * perPage + idx + 1
                   return (
                     <tr key={row.id} className="hover:bg-slate-50/60 transition group">
+                      <td className="py-3 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          {/* Preview Action */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowPreviewModal(row)
+                              setPreviewSearch('')
+                            }}
+                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition cursor-pointer shadow-xs"
+                            title="Preview Live Data Table"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-slate-600" />
+                          </button>
+
+                          {/* Quick Export Excel Action */}
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadReport(row, 'Excel')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer shadow-xs"
+                            title="Export to Excel (.xlsx)"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Export</span>
+                          </button>
+                        </div>
+                      </td>
                       <td className="py-3 px-4 text-center text-slate-400 font-mono text-[11px]">
                         {globalIdx}
                       </td>
@@ -1086,33 +1113,6 @@ export default function Reports() {
                         </div>
                       </td>
 
-                      <td className="py-3 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          {/* Preview Action */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowPreviewModal(row)
-                              setPreviewSearch('')
-                            }}
-                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition cursor-pointer shadow-xs"
-                            title="Preview Live Data Table"
-                          >
-                            <Eye className="w-3.5 h-3.5 text-slate-600" />
-                          </button>
-
-                          {/* Quick Export Excel Action */}
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadReport(row, 'Excel')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer shadow-xs"
-                            title="Export to Excel (.xlsx)"
-                          >
-                            <Download className="w-3 h-3" />
-                            <span>Export</span>
-                          </button>
-                        </div>
-                      </td>
                     </tr>
                   )
                 })

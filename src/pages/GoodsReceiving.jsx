@@ -88,6 +88,7 @@ export default function GoodsReceiving() {
   const [searchQuery, setSearchQuery] = useState('')
   const [showAddModal, setShowAddModal] = useState(false)
   const [showPrintModal, setShowPrintModal] = useState(false)
+  const [viewGrnModal, setViewGrnModal] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
 
   // Filter States for Date, Product, Supplier & Shed
@@ -118,6 +119,7 @@ export default function GoodsReceiving() {
   const [putInCol, setPutInCol] = useState('C1')
   const [putInRemarks, setPutInRemarks] = useState('')
   const [isSavingPutIn, setIsSavingPutIn] = useState(false)
+  const [putInShedEditable, setPutInShedEditable] = useState(false)
 
   // Put-in Slip Modal State
   const [showPutInSlipModal, setShowPutInSlipModal] = useState(false)
@@ -246,6 +248,12 @@ export default function GoodsReceiving() {
             putAwayStatus: isCompleted ? 'Completed' : 'Pending',
             putAwayAt: m.putAwayAt || null,
             qcStatus,
+            labTestRequired:
+              m.labTestRequirement === 'needed' || m.labTestRequired === true || m.labTestRequired === 'Needed'
+                ? 'Needed'
+                : m.labTestRequirement === 'not_needed' || m.labTestRequired === false || m.labTestRequired === 'Not Needed'
+                ? 'Not Needed'
+                : '',
             grnStatus: g.status,
             rawMaterial: m,
             rawGrn: g,
@@ -313,14 +321,16 @@ export default function GoodsReceiving() {
 
     if (matchingRacks.length > 0) {
       for (const rack of matchingRacks) {
-        if (rack.cells && Array.isArray(rack.cells)) {
+        if (rack.cells && Array.isArray(rack.cells) && rack.cells.length > 0) {
           for (const cell of rack.cells) {
             const cellCode = cell.code || `${rack.shadeCode}-${rack.rackNumber}-R${cell.row}-C${cell.col}`
-            if (
-              cell.status === 'Empty' &&
-              !occupiedLocationCodes.has(cellCode) &&
-              (!cell.currentStock || Number(cell.currentStock) === 0)
-            ) {
+            const isOccupied =
+              cell.status !== 'Empty' ||
+              (cell.currentStock && Number(cell.currentStock) > 0) ||
+              occupiedLocationCodes.has(cellCode) ||
+              occupiedLocationCodes.has(`${cellCode}-Lower`) ||
+              occupiedLocationCodes.has(`${cellCode}-Upper`)
+            if (!isOccupied) {
               return {
                 shade: rack.shadeCode || cleanshade,
                 rackNumber: rack.rackNumber,
@@ -328,6 +338,30 @@ export default function GoodsReceiving() {
                 col: `C${cell.col}`,
                 code: cellCode,
                 found: true,
+              }
+            }
+          }
+        } else {
+          const maxR = Number(rack.rows) || 4
+          const maxC = Number(rack.columns) || 6
+          for (let r = 1; r <= maxR; r++) {
+            for (let c = 1; c <= maxC; c++) {
+              const rowStr = `R${r}`
+              const colStr = `C${c}`
+              const testCode = `${rack.shadeCode || cleanshade}-${rack.rackNumber}-${rowStr}-${colStr}`
+              const isOccupied =
+                occupiedLocationCodes.has(testCode) ||
+                occupiedLocationCodes.has(`${testCode}-Lower`) ||
+                occupiedLocationCodes.has(`${testCode}-Upper`)
+              if (!isOccupied) {
+                return {
+                  shade: rack.shadeCode || cleanshade,
+                  rackNumber: rack.rackNumber,
+                  row: rowStr,
+                  col: colStr,
+                  code: testCode,
+                  found: true,
+                }
               }
             }
           }
@@ -341,7 +375,11 @@ export default function GoodsReceiving() {
         const rowStr = `R${r}`
         const colStr = `C${c}`
         const testCode = `${cleanshade}-RK-01-${rowStr}-${colStr}`
-        if (!occupiedLocationCodes.has(testCode)) {
+        if (
+          !occupiedLocationCodes.has(testCode) &&
+          !occupiedLocationCodes.has(`${testCode}-Lower`) &&
+          !occupiedLocationCodes.has(`${testCode}-Upper`)
+        ) {
           return {
             shade: cleanshade,
             rackNumber: 'RK-01',
@@ -393,6 +431,7 @@ export default function GoodsReceiving() {
     mfgDate: '',
     expiryDate: '',
     remarks: '',
+    labTestRequirement: '',
   })
 
   // New GRN Form State
@@ -404,11 +443,12 @@ export default function GoodsReceiving() {
     vehicleNo: '',
     shade: shadeOptions[0]?.value || 'SH-01 (Shed 1: Grains & Bulk Pulses)',
     status: 'Completed',
-    receivedBy: 'Warehouse Manager',
-    remarks: 'Received and verified at Inward Receiving Terminal',
+    receivedBy: '',
+    remarks: '',
     materials: [EMPTY_GRN_ITEM()],
   }
   const [newGrn, setNewGrn] = useState(initialNewGrn)
+  const [shedEditable, setShedEditable] = useState(false)
   const [grnSuccessModal, setGrnSuccessModal] = useState(null)
   const [grnQrDataUrl, setGrnQrDataUrl] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -744,6 +784,7 @@ export default function GoodsReceiving() {
             mfgDate: '',
             expiryDate: '',
             remarks: item.remarks || '',
+            labTestRequirement: '',
           }
         })
       }
@@ -775,6 +816,7 @@ export default function GoodsReceiving() {
         shade: matchedshade,
         materials: populatedMaterials,
       }))
+      setShedEditable(false)
       triggerToast(`Successfully loaded all ${populatedMaterials.length} items from Gate Pass ${entry.passNumber}!`)
     }
   }
@@ -789,15 +831,24 @@ export default function GoodsReceiving() {
       return
     }
 
+    if (!newGrn.receivedBy.trim()) {
+      triggerToast('Receiving Officer name is required!')
+      return
+    }
+
     if (!newGrn.materials || newGrn.materials.length === 0) {
       triggerToast('At least 1 material item is required!')
       return
     }
 
-    // Validate Mandatory Mfg Date & Expiry Date for each item
+    // Validate Mandatory Product, Qty, Mfg Date & Expiry Date for each item
     for (let i = 0; i < newGrn.materials.length; i++) {
       const item = newGrn.materials[i]
       const itemNum = i + 1
+      if (!item.productId && !item.productName) {
+        triggerToast(`Please select a Product for Item #${itemNum}!`)
+        return
+      }
       const pQty = Number(item.packageQty) || 0
       const lQty = Number(item.looseQty) || 0
       if (pQty <= 0 && lQty <= 0) {
@@ -814,6 +865,10 @@ export default function GoodsReceiving() {
       }
       if (new Date(item.expiryDate) < new Date(item.mfgDate)) {
         triggerToast(`Expiry Date cannot be earlier than Manufacturing Date for Item #${itemNum}!`)
+        return
+      }
+      if (!item.labTestRequirement) {
+        triggerToast(`Please select Lab Test Needed or Lab Test Not Needed for Item #${itemNum}!`)
         return
       }
     }
@@ -847,6 +902,8 @@ export default function GoodsReceiving() {
         mfgDate: m.mfgDate || '',
         expiryDate: m.expiryDate || '',
         remarks: m.remarks || '',
+        labTestRequired: m.labTestRequirement === 'needed',
+        labTestRequirement: m.labTestRequirement,
         location: '',
         putAwayStatus: 'Pending',
       }
@@ -865,8 +922,8 @@ export default function GoodsReceiving() {
       itemsCount: materialsPayload.length,
       totalQty: totalQtyStr,
       status: newGrn.status,
-      receivedBy: newGrn.receivedBy.trim() || 'Warehouse Officer',
-      remarks: newGrn.remarks.trim() || 'Received and verified at Inward Receiving Terminal',
+      receivedBy: newGrn.receivedBy.trim(),
+      remarks: newGrn.remarks.trim(),
       materials: materialsPayload,
     }
 
@@ -974,12 +1031,99 @@ export default function GoodsReceiving() {
   }, [putInShade, putInRack, putInRow, putInCol])
 
   const isCurrentCellOccupied = useMemo(() => {
-    return occupiedLocationCodes.has(computedCellCode)
-  }, [computedCellCode, occupiedLocationCodes])
+    const fullCode = `${computedCellCode}${putInDeck === 'Upper Deck' ? '-Upper' : '-Lower'}`
+    return occupiedLocationCodes.has(computedCellCode) || occupiedLocationCodes.has(fullCode)
+  }, [computedCellCode, putInDeck, occupiedLocationCodes])
+
+  const dynamicRackOptions = useMemo(() => {
+    const normShade = String(putInShade || '').replace(/-/g, '').toUpperCase()
+    const matched = racksList.filter((r) => {
+      if (r.status === 'Inactive') return false
+      const rShade = String(r.shadeCode || '').replace(/-/g, '').toUpperCase()
+      return !normShade || rShade === normShade
+    })
+    if (matched.length === 0) return RACK_OPTIONS
+    return matched.map((r) => ({
+      value: r.rackNumber,
+      label: r.description ? `${r.rackNumber}: ${r.description}` : r.rackNumber,
+    }))
+  }, [racksList, putInShade])
+
+  const selectedRackObj = useMemo(() => {
+    const normShade = String(putInShade || '').replace(/-/g, '').toUpperCase()
+    return racksList.find((r) => {
+      const rShade = String(r.shadeCode || '').replace(/-/g, '').toUpperCase()
+      return (!normShade || rShade === normShade) && r.rackNumber === putInRack
+    }) || null
+  }, [racksList, putInShade, putInRack])
+
+  const isBinOccupied = (shade, rackNum, rowCode, colCode, deck, rackObj = null) => {
+    const sClean = shade ? shade.split(' ')[0].replace(/[^A-Za-z0-9-]/g, '') : 'SH-01'
+    const baseCode = `${sClean}-${rackNum || 'RK-01'}-${rowCode}-${colCode}`
+    const fullCode = `${baseCode}${deck === 'Upper Deck' ? '-Upper' : '-Lower'}`
+    if (occupiedLocationCodes.has(baseCode) || occupiedLocationCodes.has(fullCode)) return true
+    if (rackObj && Array.isArray(rackObj.cells)) {
+      const rNum = Number(String(rowCode).replace(/\D/g, ''))
+      const cNum = Number(String(colCode).replace(/\D/g, ''))
+      const cell = rackObj.cells.find(
+        (c) => (Number(c.row) === rNum && Number(c.col) === cNum) || c.code === baseCode
+      )
+      if (cell && (cell.status !== 'Empty' || (cell.currentStock && Number(cell.currentStock) > 0))) {
+        return true
+      }
+    }
+    return false
+  }
+
+  const dynamicRowOptions = useMemo(() => {
+    const rowCount = Number(selectedRackObj?.rows) || ROW_OPTIONS.length
+    const colCount = Number(selectedRackObj?.columns) || COL_OPTIONS.length
+    const baseRows =
+      Number(selectedRackObj?.rows) > 0
+        ? Array.from({ length: rowCount }, (_, i) => {
+            const code = `R${i + 1}`
+            return { value: code, label: `Row ${i + 1} (${code})` }
+          })
+        : ROW_OPTIONS
+
+    return baseRows.filter((rowOpt) => {
+      for (let c = 1; c <= colCount; c++) {
+        if (!isBinOccupied(putInShade, putInRack, rowOpt.value, `C${c}`, putInDeck, selectedRackObj)) {
+          return true
+        }
+      }
+      return false
+    })
+  }, [selectedRackObj, putInShade, putInRack, putInDeck, occupiedLocationCodes])
+
+  const dynamicColOptions = useMemo(() => {
+    const colCount = Number(selectedRackObj?.columns) || COL_OPTIONS.length
+    const baseCols =
+      Number(selectedRackObj?.columns) > 0
+        ? Array.from({ length: colCount }, (_, i) => {
+            const code = `C${i + 1}`
+            return { value: code, label: `Column ${i + 1} (${code})` }
+          })
+        : COL_OPTIONS
+
+    return baseCols.filter(
+      (colOpt) => !isBinOccupied(putInShade, putInRack, putInRow, colOpt.value, putInDeck, selectedRackObj)
+    )
+  }, [selectedRackObj, putInShade, putInRack, putInRow, putInDeck, occupiedLocationCodes])
+
+  const activeGrnLots = useMemo(() => {
+    if (!activePutInLot) return []
+    return allInwardLots.filter(
+      (l) =>
+        (activePutInLot.grnId && l.grnId === activePutInLot.grnId) ||
+        l.grnNo === activePutInLot.grnNo
+    )
+  }, [activePutInLot, allInwardLots])
 
   // Open Put-in Modal with auto-allocation
   const handleOpenPutInModal = (lot) => {
     setActivePutInLot(lot)
+    setPutInShedEditable(false)
     const initialShade = lot.grnShade ? lot.grnShade.split(' ')[0] : 'SH-01'
     setPutInShade(initialShade)
 
@@ -1017,6 +1161,13 @@ export default function GoodsReceiving() {
     if (!activePutInLot) return
     if (isSavingPutIn) return
 
+    const allocatedLocation = `${computedCellCode}${putInDeck === 'Upper Deck' ? '-Upper' : '-Lower'}`
+
+    if (isCurrentCellOccupied) {
+      triggerToast(`⚠️ Bin ${allocatedLocation} is already in use! Please select an empty bin.`, 'error')
+      return
+    }
+
     // Food safety check
     if (isFoodItem(activePutInLot.productName) && isChemicalZone(putInShade)) {
       const confirmHazard = window.confirm(
@@ -1026,7 +1177,6 @@ export default function GoodsReceiving() {
     }
 
     setIsSavingPutIn(true)
-    const allocatedLocation = `${computedCellCode}${putInDeck === 'Upper Deck' ? '-Upper' : '-Lower'}`
 
     try {
       // 1. Allocate in backend GRN collection
@@ -1280,7 +1430,11 @@ export default function GoodsReceiving() {
 
           <button
             type="button"
-            onClick={() => setShowAddModal(true)}
+            onClick={() => {
+              setNewGrn(initialNewGrn)
+              setShedEditable(false)
+              setShowAddModal(true)
+            }}
             className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition cursor-pointer shadow-xs"
           >
             <Plus className="w-4 h-4 shrink-0" />
@@ -1649,6 +1803,7 @@ export default function GoodsReceiving() {
             <table className="w-full text-left text-sm min-w-[1150px]">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                  <th className="py-3.5 px-5 text-left w-44">Put-in Action</th>
                   <th className="py-3.5 px-3 w-10 text-center">#</th>
                   <th className="py-3.5 px-4 w-32">GRN Number</th>
                   <th className="py-3.5 px-4 min-w-[180px]">Product / Material</th>
@@ -1657,7 +1812,6 @@ export default function GoodsReceiving() {
                   <th className="py-3.5 px-4 w-36">Total Base Stock</th>
                   <th className="py-3.5 px-4 min-w-[150px]">Receiving Shed</th>
                   <th className="py-3.5 px-4 min-w-[160px]">Supplier &amp; Vehicle</th>
-                  <th className="py-3.5 px-5 text-right w-44">Put-in Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -1686,6 +1840,16 @@ export default function GoodsReceiving() {
                 ) : (
                   filteredLots.map((item, idx) => (
                     <tr key={item.lotId || idx} className="hover:bg-amber-50/30 transition-colors">
+                      <td className="py-3.5 px-5 text-left whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenPutInModal(item)}
+                          className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 ml-auto cursor-pointer"
+                        >
+                          <Truck className="w-3.5 h-3.5" />
+                          <span>Put-in (Allocate Rack)</span>
+                        </button>
+                      </td>
                       <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs font-semibold">
                         {idx + 1}
                       </td>
@@ -1733,16 +1897,6 @@ export default function GoodsReceiving() {
                         <p className="font-semibold text-slate-800 truncate max-w-[160px]">{item.supplier}</p>
                         <span className="font-mono font-bold text-slate-600 text-[10px]">{item.vehicleNo}</span>
                       </td>
-                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPutInModal(item)}
-                          className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 ml-auto cursor-pointer"
-                        >
-                          <Truck className="w-3.5 h-3.5" />
-                          <span>Put-in (Allocate Rack)</span>
-                        </button>
-                      </td>
                     </tr>
                   ))
                 )}
@@ -1776,21 +1930,22 @@ export default function GoodsReceiving() {
             <table className="w-full text-left text-sm min-w-[1150px]">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                  <th className="py-3.5 px-4 text-left w-44 sticky left-0 z-10 bg-slate-50">Actions</th>
                   <th className="py-3.5 px-3 w-10 text-center">#</th>
                   <th className="py-3.5 px-4 w-32">GRN Number</th>
                   <th className="py-3.5 px-4 min-w-[180px]">Product / Material</th>
                   <th className="py-3.5 px-4 w-32">Batch No</th>
+                  <th className="py-3.5 px-4 min-w-[140px]">Lab Test</th>
                   <th className="py-3.5 px-4 min-w-[180px]">Assigned Rack Location</th>
                   <th className="py-3.5 px-4 w-36">Quantity Stored</th>
                   <th className="py-3.5 px-4 w-40">Put-in Time</th>
                   <th className="py-3.5 px-4 min-w-[140px]">Supplier</th>
-                  <th className="py-3.5 px-5 text-right w-44">Check-in Slip</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
                 {loading ? (
                   <tr>
-                    <td colSpan="9" className="py-8">
+                    <td colSpan="10" className="py-8">
                       <DataLoader
                         text="Loading Shelved Material Inventory..."
                         subtext="Retrieving warehouse rack cell allocations..."
@@ -1800,13 +1955,36 @@ export default function GoodsReceiving() {
                   </tr>
                 ) : filteredLots.length === 0 ? (
                   <tr>
-                    <td colSpan="9" className="py-12 text-center text-slate-400 text-sm">
+                    <td colSpan="10" className="py-12 text-center text-slate-400 text-sm">
                       No completed put-ins recorded yet or no records match the selected filter.
                     </td>
                   </tr>
                 ) : (
                   filteredLots.map((item, idx) => (
                     <tr key={item.lotId || idx} className="hover:bg-emerald-50/30 transition-colors">
+                      <td className="py-3.5 px-4 text-left whitespace-nowrap sticky left-0 z-10 bg-white">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleViewPutInSlip(item)}
+                            className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1.5"
+                            title="View & Print Put-in Slip"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Slip</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPutInModal(item)}
+                            className="px-2 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-200 text-slate-600 border border-slate-200 text-xs font-semibold transition cursor-pointer flex items-center gap-1"
+                            title="Relocate to another rack/cell"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Relocate</span>
+                          </button>
+                        </div>
+                      </td>
                       <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs font-semibold">
                         {idx + 1}
                       </td>
@@ -1823,6 +2001,19 @@ export default function GoodsReceiving() {
                         <span className="text-emerald-700 font-bold text-[10px] block">
                           Exp: {formatDisplayDate(item.expiryDate)}
                         </span>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {item.labTestRequired === 'Needed' ? (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                            Lab Test Needed
+                          </span>
+                        ) : item.labTestRequired === 'Not Needed' ? (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            Lab Test Not Needed
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400 font-medium">—</span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 font-mono font-bold text-xs shadow-2xs">
@@ -1858,29 +2049,6 @@ export default function GoodsReceiving() {
                       </td>
                       <td className="py-3.5 px-4 text-xs">
                         <p className="font-semibold text-slate-800 truncate max-w-[140px]">{item.supplier}</p>
-                      </td>
-                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleViewPutInSlip(item)}
-                            className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1.5"
-                            title="View & Print Put-in Slip"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                            <span>Slip</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleOpenPutInModal(item)}
-                            className="px-2 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-200 text-slate-600 border border-slate-200 text-xs font-semibold transition cursor-pointer"
-                            title="Relocate to another rack/cell"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            <span>Relocate</span>
-                          </button>
-                        </div>
                       </td>
                     </tr>
                   ))
@@ -1950,6 +2118,7 @@ export default function GoodsReceiving() {
             <table className="w-full text-left text-sm min-w-[1150px]">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-bold">
+                  <th className="py-3.5 px-5 text-left w-44">Actions</th>
                   <th className="py-3.5 px-3 w-10 text-center">#</th>
                   <th className="py-3.5 px-4 w-32">GRN Number</th>
                   <th className="py-3.5 px-4 w-40">Date &amp; Time</th>
@@ -1959,7 +2128,6 @@ export default function GoodsReceiving() {
                   <th className="py-3.5 px-4 min-w-[160px]">Assigned Shed</th>
                   <th className="py-3.5 px-4 w-40">Put-in Status</th>
                   <th className="py-3.5 px-4 text-center w-28">Status</th>
-                  <th className="py-3.5 px-5 text-right w-44">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -1991,6 +2159,44 @@ export default function GoodsReceiving() {
 
                     return (
                       <tr key={grn._id || grn.id || idx} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3.5 px-5 text-left whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {grn.status === 'In Process' && (
+                              <button
+                                type="button"
+                                onClick={() => handleStatusUpdate(grn._id, 'Completed')}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1"
+                                title="Mark Quality Cleared"
+                              >
+                                <Check className="w-3 h-3" />
+                                <span>Verify</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => setViewGrnModal(grn)}
+                              className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1"
+                              title="View Full GRN Details"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>View</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedGrn(grn)
+                                setShowPrintModal(true)
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1"
+                              title="Print Official GRN Slip"
+                            >
+                              <Printer className="w-3 h-3" />
+                              <span>Slip</span>
+                            </button>
+                          </div>
+                        </td>
                         <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs font-semibold">
                           {idx + 1}
                         </td>
@@ -2048,43 +2254,6 @@ export default function GoodsReceiving() {
                             {grn.status}
                           </span>
                         </td>
-                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {grn.status === 'In Process' && (
-                              <button
-                                type="button"
-                                onClick={() => handleStatusUpdate(grn._id, 'Completed')}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1"
-                                title="Mark Quality Cleared"
-                              >
-                                <Check className="w-3 h-3" />
-                                <span>Verify</span>
-                              </button>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedGrn(grn)
-                                setShowPrintModal(true)
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1"
-                              title="Print Official GRN Slip"
-                            >
-                              <Printer className="w-3 h-3" />
-                              <span>Slip</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteGrn(grn._id, grn.grnNo)}
-                              className="p-1.5 rounded-lg bg-slate-50 hover:bg-rose-600 text-slate-400 hover:text-white border border-slate-200 hover:border-rose-600 transition cursor-pointer shadow-2xs"
-                              title="Delete GRN"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          </div>
-                        </td>
                       </tr>
                     )
                   })
@@ -2125,6 +2294,52 @@ export default function GoodsReceiving() {
               </button>
             </div>
 
+            {/* All Products in GRN Switcher */}
+            {activeGrnLots.length > 0 && (
+              <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-700">
+                    GRN Products ({activeGrnLots.filter((l) => l.putAwayStatus === 'Completed').length}/{activeGrnLots.length} Allocated)
+                  </span>
+                  <span className="text-[11px] text-slate-500">Select a product to allocate</span>
+                </div>
+                <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
+                  {activeGrnLots.map((item) => {
+                    const isSelected = item.lotId === activePutInLot.lotId
+                    const isAllocated = item.putAwayStatus === 'Completed'
+                    return (
+                      <button
+                        key={item.lotId}
+                        type="button"
+                        onClick={() => handleOpenPutInModal(item)}
+                        className={`w-full text-left px-3 py-2 rounded-lg border text-xs transition flex items-center justify-between gap-2 cursor-pointer ${
+                          isSelected
+                            ? 'bg-indigo-50 border-indigo-400 ring-1 ring-indigo-300'
+                            : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-800 truncate">{item.productName}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {item.packageQty} {item.packagingUnit} ({item.totalBaseQty} {item.baseUnit})
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            isAllocated
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-amber-100 text-amber-700'
+                          }`}
+                        >
+                          {isAllocated ? item.location || 'Allocated' : 'Pending'}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Consignment Item Details Card */}
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-slate-200/60 pb-2">
@@ -2162,7 +2377,7 @@ export default function GoodsReceiving() {
 
             {/* Put-in Form */}
             <form onSubmit={handleSavePutIn} className="space-y-4 text-xs">
-              {/* Shed Selector & Smart Auto-Find Button */}
+              {/* Shed Selector (Locked by default with Change button) */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
@@ -2171,41 +2386,58 @@ export default function GoodsReceiving() {
                   </label>
                   <button
                     type="button"
-                    onClick={handleAutoFindBin}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition border border-indigo-200 cursor-pointer shadow-2xs"
+                    onClick={() => setPutInShedEditable((prev) => !prev)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition border border-slate-300 cursor-pointer"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>Auto-Suggest Free Bin</span>
+                    <span>{putInShedEditable ? 'Lock' : 'Change'}</span>
                   </button>
                 </div>
-                <CustomSelect
-                  value={putInShade}
-                  onChange={(val) => {
-                    setPutInShade(val)
-                    const free = findNextAvailableBin(val)
-                    if (free.found) {
-                      setPutInRack(free.rackNumber || 'RK-01')
-                      setPutInRow(free.row || 'R1')
-                      setPutInCol(free.col || 'C1')
-                    }
-                  }}
-                  options={shedFilterOptions.filter((s) => s.value !== 'ALL')}
-                  placeholder="Select Warehouse Shed"
-                  zIndexClass="z-30"
-                />
+                {putInShedEditable ? (
+                  <CustomSelect
+                    value={putInShade}
+                    onChange={(val) => {
+                      setPutInShade(val)
+                      const normVal = String(val || '').replace(/-/g, '').toUpperCase()
+                      const shedRacks = racksList.filter(
+                        (r) => r.status !== 'Inactive' && String(r.shadeCode || '').replace(/-/g, '').toUpperCase() === normVal
+                      )
+                      const free = findNextAvailableBin(val)
+                      if (free.found) {
+                        setPutInRack(free.rackNumber || (shedRacks[0]?.rackNumber ?? 'RK-01'))
+                        setPutInRow(free.row || 'R1')
+                        setPutInCol(free.col || 'C1')
+                      } else if (shedRacks.length > 0) {
+                        setPutInRack(shedRacks[0].rackNumber)
+                        setPutInRow('R1')
+                        setPutInCol('C1')
+                      }
+                    }}
+                    options={shedFilterOptions.filter((s) => s.value !== 'ALL')}
+                    placeholder="Select Warehouse Shed"
+                    zIndexClass="z-30"
+                  />
+                ) : (
+                  <div className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-sm font-semibold text-slate-700">
+                    {shedFilterOptions.find((s) => s.value === putInShade)?.label || putInShade}
+                  </div>
+                )}
               </div>
 
               {/* Rack & Deck Level Selection */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Rack Selector (Searchable) */}
+                {/* Rack Selector (Dynamic from /rack) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Rack Number <span className="text-rose-500">*</span>
                   </label>
                   <CustomSelect
                     value={putInRack}
-                    onChange={(val) => setPutInRack(val)}
-                    options={RACK_OPTIONS}
+                    onChange={(val) => {
+                      setPutInRack(val)
+                      setPutInRow('R1')
+                      setPutInCol('C1')
+                    }}
+                    options={dynamicRackOptions}
                     placeholder="Select Rack"
                     zIndexClass="z-20"
                   />
@@ -2251,8 +2483,20 @@ export default function GoodsReceiving() {
                   </label>
                   <CustomSelect
                     value={putInRow}
-                    onChange={(val) => setPutInRow(val)}
-                    options={ROW_OPTIONS}
+                    onChange={(val) => {
+                      setPutInRow(val)
+                      const colCount = Number(selectedRackObj?.columns) || COL_OPTIONS.length
+                      if (isBinOccupied(putInShade, putInRack, val, putInCol, putInDeck, selectedRackObj)) {
+                        for (let c = 1; c <= colCount; c++) {
+                          const cCode = `C${c}`
+                          if (!isBinOccupied(putInShade, putInRack, val, cCode, putInDeck, selectedRackObj)) {
+                            setPutInCol(cCode)
+                            break
+                          }
+                        }
+                      }
+                    }}
+                    options={dynamicRowOptions}
                     placeholder="Select Row"
                     zIndexClass="z-20"
                   />
@@ -2265,7 +2509,7 @@ export default function GoodsReceiving() {
                   <CustomSelect
                     value={putInCol}
                     onChange={(val) => setPutInCol(val)}
-                    options={COL_OPTIONS}
+                    options={dynamicColOptions}
                     placeholder="Select Column"
                     zIndexClass="z-20"
                   />
@@ -2340,8 +2584,13 @@ export default function GoodsReceiving() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSavingPutIn}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl font-bold shadow-xs transition flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                  disabled={isSavingPutIn || isCurrentCellOccupied}
+                  title={isCurrentCellOccupied ? 'This bin is already in use. Select an empty bin.' : ''}
+                  className={`px-5 py-2.5 rounded-xl font-bold shadow-xs transition flex items-center gap-2 ${
+                    isCurrentCellOccupied
+                      ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-60'
+                  }`}
                 >
                   {isSavingPutIn ? (
                     <>
@@ -2390,16 +2639,19 @@ export default function GoodsReceiving() {
             {/* Printable Pass Paper Card */}
             <div id="printable-put-in-slip" className="printable-area border-2 border-slate-300 rounded-2xl bg-white p-5 space-y-4 shadow-sm text-xs">
               <div className="flex items-center justify-between border-b-2 border-slate-300 pb-3">
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-emerald-700 tracking-wider block">
-                    CENTRAL WAREHOUSE INWARD STORAGE
-                  </span>
+                <div className="flex items-center gap-3">
+                  <img src="/logo.png" alt="SmartDepot Control Logo" className="w-10 h-8 rounded object-cover border border-slate-200 shrink-0" />
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-emerald-700 tracking-wider block">
+                      SMARTDEPOT CONTROL
+                    </span>
                   <h4 className="text-base font-extrabold text-slate-900 tracking-tight">
                     PUT-AWAY &amp; BIN ALLOCATION SLIP
                   </h4>
                   <p className="text-xs font-mono font-bold text-slate-700 mt-0.5">
                     GRN Ref: {putInSlipData.grnNo} • Batch: {putInSlipData.batchNo}
                   </p>
+                  </div>
                 </div>
                 <div className="w-20 h-20 bg-white border border-slate-300 rounded-xl p-1 flex items-center justify-center shrink-0">
                   {putInSlipQrUrl ? (
@@ -2515,7 +2767,7 @@ export default function GoodsReceiving() {
       {/* ========================================================= */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6 space-y-5 animate-scale-in border border-slate-200">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6 space-y-5 animate-scale-in border border-slate-200">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b pb-4 border-slate-100">
               <div className="flex items-center gap-3">
@@ -2697,19 +2949,13 @@ export default function GoodsReceiving() {
                           <label className="block text-[11px] font-bold text-slate-700 mb-1">
                             Product Master <span className="text-rose-500">*</span>
                           </label>
-                          {newGrn.selectedGatePassNo ? (
-                            <div className="w-full bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800">
-                              {m.productName} ({m.sku})
-                            </div>
-                          ) : (
-                            <CustomSelect
-                              value={m.productId || ''}
-                              onChange={(val) => handleGrnItemChange(m.id, 'productId', val)}
-                              options={grnProductOptions}
-                              placeholder="-- Search & Select Product --"
-                              zIndexClass="z-30"
-                            />
-                          )}
+                          <CustomSelect
+                            value={m.productId || ''}
+                            onChange={(val) => handleGrnItemChange(m.id, 'productId', val)}
+                            options={grnProductOptions}
+                            placeholder="-- Search & Select Product --"
+                            zIndexClass="z-30"
+                          />
                         </div>
 
                         {/* Quantity Received in Maximum Unit (Full Cartons) */}
@@ -2767,11 +3013,11 @@ export default function GoodsReceiving() {
                         </div>
                       </div>
 
-                      {/* Mandatory Manufacturing Date & Expiry Date Inputs */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
-                        <div>
+                      {/* Mandatory Manufacturing Date, Expiry Date & Lab Test */}
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2 border-t border-slate-100 items-end">
+                        <div className="sm:col-span-6 md:col-span-4">
                           <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
-                            Manufacturing Date (Mfg Date) <span className="text-rose-500">*</span>
+                            Mfg Date <span className="text-rose-500">*</span>
                           </label>
                           <input
                             type="date"
@@ -2782,7 +3028,7 @@ export default function GoodsReceiving() {
                           />
                         </div>
 
-                        <div>
+                        <div className="sm:col-span-6 md:col-span-4">
                           <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
                             Expiry Date <span className="text-rose-500">*</span>
                           </label>
@@ -2795,49 +3041,94 @@ export default function GoodsReceiving() {
                             className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                           />
                         </div>
+                        <div className="sm:col-span-12 md:col-span-4">
+                          <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
+                            Lab Test Requirement <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleGrnItemChange(m.id, 'labTestRequirement', 'needed')}
+                              className={`px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-all cursor-pointer ${
+                                m.labTestRequirement === 'needed'
+                                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                              }`}
+                            >
+                              Lab Test Needed
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleGrnItemChange(m.id, 'labTestRequirement', 'not_needed')}
+                              className={`px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-all cursor-pointer ${
+                                m.labTestRequirement === 'not_needed'
+                                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                              }`}
+                            >
+                              Lab Test Not Needed
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <CustomSelect
-                label="Assigned Storage Shed / Building"
-                value={newGrn.shade}
-                onChange={(val) => setNewGrn({ ...newGrn, shade: val })}
-                options={shadeOptions}
-                zIndexClass="z-30"
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <CustomSelect
-                  label="Initial Clearance Status"
-                  value={newGrn.status}
-                  onChange={(val) => setNewGrn({ ...newGrn, status: val })}
-                  options={STATUS_OPTIONS}
-                  zIndexClass="z-20"
-                />
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Receiving Officer
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700">
+                    Assigned Storage Shed / Building
                   </label>
-                  <input
-                    type="text"
-                    value={newGrn.receivedBy}
-                    onChange={(e) => setNewGrn({ ...newGrn, receivedBy: e.target.value })}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  />
+                  {newGrn.selectedGatePassNo && !shedEditable && (
+                    <button
+                      type="button"
+                      onClick={() => setShedEditable(true)}
+                      className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-0.5 rounded-lg border border-indigo-200 transition cursor-pointer"
+                    >
+                      Change
+                    </button>
+                  )}
                 </div>
+                {newGrn.selectedGatePassNo && !shedEditable ? (
+                  <div className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-700 flex items-center justify-between">
+                    <span>{shadeOptions.find((s) => s.value === newGrn.shade)?.label || newGrn.shade}</span>
+                    <span className="text-[10px] text-slate-400 font-normal inline-flex items-center gap-1">
+                      <Lock className="w-2.5 h-2.5" /> From Gate Pass
+                    </span>
+                  </div>
+                ) : (
+                  <CustomSelect
+                    value={newGrn.shade}
+                    onChange={(val) => setNewGrn({ ...newGrn, shade: val })}
+                    options={shadeOptions}
+                    zIndexClass="z-30"
+                  />
+                )}
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Inspection Remarks / Delivery Notes
+                  Receiving Officer <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Moisture & packaging verified. Unloaded at Bay-2."
+                  required
+                  placeholder="Enter receiving officer name..."
+                  value={newGrn.receivedBy}
+                  onChange={(e) => setNewGrn({ ...newGrn, receivedBy: e.target.value })}
+                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Remark
+                </label>
+                <input
+                  type="text"
+                  placeholder="Enter remark..."
                   value={newGrn.remarks}
                   onChange={(e) => setNewGrn({ ...newGrn, remarks: e.target.value })}
                   className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
@@ -3173,6 +3464,125 @@ export default function GoodsReceiving() {
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Print Official GRN Slip</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* GRN VIEW DETAILS MODAL */}
+      {viewGrnModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span>GRN Details:</span>
+                  <span className="font-mono text-indigo-700">{viewGrnModal.grnNo}</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  PO: {viewGrnModal.poNo || '—'} • Supplier: {viewGrnModal.supplier || '—'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewGrnModal(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
+              <div>
+                <span className="text-slate-400 block">Vehicle No</span>
+                <strong className="font-mono text-slate-800">{viewGrnModal.vehicleNo || '—'}</strong>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Assigned Shed</span>
+                <strong className="text-slate-800">{viewGrnModal.shade || '—'}</strong>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Receiving Officer</span>
+                <strong className="text-slate-800">{viewGrnModal.receivedBy || '—'}</strong>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Date</span>
+                <strong className="text-slate-800">
+                  {new Date(viewGrnModal.createdAt || viewGrnModal.dateTime || Date.now()).toLocaleDateString('en-GB')}
+                </strong>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                Consignment Products ({viewGrnModal.materials?.length || 0})
+              </h4>
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                    <tr>
+                      <th className="py-2.5 px-3">#</th>
+                      <th className="py-2.5 px-3">Product / SKU</th>
+                      <th className="py-2.5 px-3">Batch</th>
+                      <th className="py-2.5 px-3">Qty</th>
+                      <th className="py-2.5 px-3">Mfg / Expiry</th>
+                      <th className="py-2.5 px-3">Lab Test</th>
+                      <th className="py-2.5 px-3">Bin Location</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(viewGrnModal.materials || []).map((m, i) => {
+                      const isNeeded = m.labTestRequirement === 'needed' || m.labTestRequired === true
+                      return (
+                        <tr key={i} className="bg-white">
+                          <td className="py-2.5 px-3 text-slate-400 font-mono">{i + 1}</td>
+                          <td className="py-2.5 px-3">
+                            <div className="font-bold text-slate-800">{m.productName || m.name}</div>
+                            <div className="text-[10px] font-mono text-slate-500">{m.sku}</div>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono font-semibold text-slate-700">{m.batchNo || '—'}</td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-800">
+                            {m.packageQty || 0} {m.maxUnit || m.packagingUnit || 'Carton'} ({m.totalBaseQty || 0} {m.minUnit || m.baseUnit || 'Unit'})
+                          </td>
+                          <td className="py-2.5 px-3 text-[11px]">
+                            <div>Mfg: {m.mfgDate || '—'}</div>
+                            <div className="text-rose-700 font-semibold">Exp: {m.expiryDate || '—'}</div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                isNeeded ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'
+                              }`}
+                            >
+                              {isNeeded ? 'Needed' : 'Not Needed'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono font-bold text-emerald-700">
+                            {m.location || 'Pending Put-in'}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {viewGrnModal.remarks && (
+              <div className="text-xs bg-slate-50 p-3 rounded-xl border border-slate-200 text-slate-700">
+                <span className="font-bold">Remark: </span>
+                {viewGrnModal.remarks}
+              </div>
+            )}
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setViewGrnModal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Close
               </button>
             </div>
           </div>

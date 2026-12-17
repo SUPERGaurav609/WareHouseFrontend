@@ -789,6 +789,7 @@ export default function GatePassOut() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50/75 border-b border-slate-200/80 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+                <th className="py-3 px-4 min-w-[120px] text-center">Actions</th>
                 <th className="py-3 px-4 w-12 text-center">#</th>
                 <th className="py-3 px-4 min-w-[140px]">Pass No &amp; Timestamp</th>
                 <th className="py-3 px-4 min-w-[130px]">Dispatch Ref</th>
@@ -797,7 +798,6 @@ export default function GatePassOut() {
                 <th className="py-3 px-4 min-w-[150px] text-right">Cargo Payload</th>
                 <th className="py-3 px-4 min-w-[100px] text-center">Lab Clearance</th>
                 <th className="py-3 px-4 min-w-[110px] text-center">Status</th>
-                <th className="py-3 px-4 min-w-[120px] text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -823,6 +823,43 @@ export default function GatePassOut() {
                   const globalIdx = (currentPage - 1) * perPage + idx + 1
                   return (
                     <tr key={row.id} className="hover:bg-slate-50/60 transition group">
+                      <td className="py-3 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setShowVoucherModal(row)}
+                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition cursor-pointer"
+                            title="View Gate Pass Voucher"
+                          >
+                            <Printer className="w-3.5 h-3.5 text-slate-600" />
+                          </button>
+
+                          {row.status !== 'Departed' && (
+                            <button
+                              type="button"
+                              onClick={() => handleAdvanceStatus(row)}
+                              className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition cursor-pointer"
+                              title="Advance Pass Status"
+                            >
+                              {row.status === 'Approved' ? 'Gate Exit' : 'Depart'}
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePass(row)}
+                            disabled={deletingId === row._id}
+                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition cursor-pointer disabled:opacity-40"
+                            title="Delete Gate Pass"
+                          >
+                            {deletingId === row._id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      </td>
                       <td className="py-3 px-4 text-center text-slate-400 font-mono text-[11px]">
                         {globalIdx}
                       </td>
@@ -906,43 +943,6 @@ export default function GatePassOut() {
                         </span>
                       </td>
 
-                      <td className="py-3 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setShowVoucherModal(row)}
-                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition cursor-pointer"
-                            title="View Gate Pass Voucher"
-                          >
-                            <Printer className="w-3.5 h-3.5 text-slate-600" />
-                          </button>
-
-                          {row.status !== 'Departed' && (
-                            <button
-                              type="button"
-                              onClick={() => handleAdvanceStatus(row)}
-                              className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition cursor-pointer"
-                              title="Advance Pass Status"
-                            >
-                              {row.status === 'Approved' ? 'Gate Exit' : 'Depart'}
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePass(row)}
-                            disabled={deletingId === row._id}
-                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition cursor-pointer disabled:opacity-40"
-                            title="Delete Gate Pass"
-                          >
-                            {deletingId === row._id ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600" />
-                            ) : (
-                              <Trash2 className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      </td>
                     </tr>
                   )
                 })
@@ -1314,7 +1314,10 @@ export default function GatePassOut() {
             {/* Printable Voucher Card */}
             <div id="printable-gate-pass-out-voucher" className="printable-area mt-4 p-5 bg-white border border-slate-300 rounded-xl shadow-xs space-y-4 text-xs font-mono">
               <div className="text-center border-b border-slate-200 pb-3">
-                <h2 className="text-base font-black tracking-tight text-slate-900">CENTRAL WAREHOUSE LOGISTICS</h2>
+                <div className="flex items-center justify-center gap-2.5 mb-1">
+                  <img src="/logo.png" alt="SmartDepot Control Logo" className="w-8 h-6 rounded object-cover border border-slate-200" />
+                  <h2 className="text-base font-black tracking-tight text-slate-900">SMARTDEPOT CONTROL</h2>
+                </div>
                 <p className="text-[11px] text-slate-500">OFFICIAL OUTWARD SECURITY GATE PASS</p>
                 <p className="text-[10px] text-emerald-700 font-bold mt-0.5">SLIP #{showVoucherModal.gatePassNo}</p>
               </div>

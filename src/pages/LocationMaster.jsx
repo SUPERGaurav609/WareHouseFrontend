@@ -1251,6 +1251,7 @@ export default function LocationMaster() {
             <table className="w-full text-left text-xs divide-y divide-slate-200">
               <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                 <tr>
+                  <th className="py-3.5 px-4 text-center w-24">Action</th>
                   <th className="py-3.5 px-4 w-12 text-center">#</th>
                   <th className="py-3.5 px-4 min-w-[140px]">Cell Code</th>
                   <th className="py-3.5 px-4 min-w-[100px]">Shed</th>
@@ -1260,12 +1261,31 @@ export default function LocationMaster() {
                   <th className="py-3.5 px-4 min-w-[120px]">Batch No</th>
                   <th className="py-3.5 px-4 text-right min-w-[100px]">Current Stock</th>
                   <th className="py-3.5 px-4 text-center min-w-[100px]">Status</th>
-                  <th className="py-3.5 px-4 text-center w-24">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
                 {paginatedCells.map((row, idx) => (
                   <tr key={row.code + idx} className="hover:bg-slate-50/80 transition">
+                    <td className="py-3.5 px-4 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenQrModal(row)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition cursor-pointer"
+                          title="Print / View Location QR"
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleInspectCell(row)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition cursor-pointer"
+                          title="Edit Cell Allocation"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                     <td className="py-3.5 px-4 text-center text-slate-400 font-bold text-[11px]">
                       {(currentPage - 1) * perPage + idx + 1}
                     </td>
@@ -1293,26 +1313,6 @@ export default function LocationMaster() {
                       }`}>
                         {row.status}
                       </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenQrModal(row)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition cursor-pointer"
-                          title="Print / View Location QR"
-                        >
-                          <QrCode className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleInspectCell(row)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition cursor-pointer"
-                          title="Edit Cell Allocation"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1662,8 +1662,12 @@ export default function LocationMaster() {
             </div>
 
             <div id="printable-location-bin-tag" className="printable-area border-2 border-slate-900 rounded-xl p-4 bg-white space-y-2 text-center">
-              <div className="text-[9px] font-black uppercase tracking-wider text-slate-500">
-                CENTRAL WAREHOUSE • LOCATION BIN TAG
+              <div className="flex items-center justify-center gap-2 border-b border-slate-900 pb-1.5">
+                <img src="/logo.png" alt="SmartDepot Control" className="w-6 h-6 rounded object-cover border border-slate-300" />
+                <div className="text-left">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-900 leading-tight">SMARTDEPOT CONTROL</div>
+                  <div className="text-[8px] font-bold uppercase tracking-wider text-slate-500">ARMY SUPPLY DEPOT LUCKNOW</div>
+                </div>
               </div>
               <div className="text-xl font-black font-mono tracking-widest text-slate-900 py-1 bg-slate-50 rounded border border-dashed border-slate-300">
                 {qrCellTarget.code}

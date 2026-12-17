@@ -91,6 +91,7 @@ export default function IssueDispatch() {
   const [showGatePassModal, setShowGatePassModal] = useState(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState(null)
   const [gatePassQrUrl, setGatePassQrUrl] = useState('')
+  const [qrScanInput, setQrScanInput] = useState('')
 
   // Wizard Step for Issue Creation: 1 = Gaadi & Destination Setup, 2 = Samaan Loading
   const [activeIssueStep, setActiveIssueStep] = useState(1)
@@ -100,10 +101,11 @@ export default function IssueDispatch() {
   const [loadVehicleData, setLoadVehicleData] = useState(null)
   const [isUpdatingGaadiCargo, setIsUpdatingGaadiCargo] = useState(false)
 
-  // Batches, Quality Checks & Hold Registers from Backend
+  // Batches, Quality Checks, GRNs & Hold Registers from Backend
   const [batchMasterList, setBatchMasterList] = useState([])
   const [qcRecords, setQcRecords] = useState([])
   const [holdRecords, setHoldRecords] = useState([])
+  const [grnList, setGrnList] = useState([])
 
   // Backend Live Data
   const [dispatches, setDispatches] = useState([])
@@ -114,18 +116,18 @@ export default function IssueDispatch() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
 
-  // New Issue / Dispatch Consignment Form State (Multi-Item Consignment)
+  // New Issue / Dispatch Consignment Form State (No autofill)
   const [newDispatch, setNewDispatch] = useState({
     customerUnit: '',
     poIndentNo: '',
     shadeId: 'SH01',
-    dispatchType: 'Outward Customer Sale',
-    vehicleNo: 'DL-1L-AA-5544',
-    driverName: 'Mohd. Imran',
-    contactNo: '+91 98711 22334',
-    dispatchOfficer: 'Warehouse Manager',
-    expectedDelivery: 'Today',
-    remarks: 'Scheduled retail replenishment multi-item consignment.',
+    dispatchType: 'Outward Dispatch',
+    vehicleNo: '',
+    driverName: '',
+    contactNo: '',
+    dispatchOfficer: '',
+    expectedDelivery: '',
+    remarks: '',
     items: [],
   })
 
@@ -133,7 +135,7 @@ export default function IssueDispatch() {
   const loadMasterData = async () => {
     setLoading(true)
     try {
-      const [dispRes, prodRes, partRes, shadeRes, gateRes, batchRes, qcRes, adjRes] = await Promise.allSettled([
+      const [dispRes, prodRes, partRes, shadeRes, gateRes, batchRes, qcRes, adjRes, grnRes] = await Promise.allSettled([
         fetchDispatches(),
         fetchProducts(),
         fetchPartners(),
@@ -142,7 +144,11 @@ export default function IssueDispatch() {
         apiRequest('/batch'),
         apiRequest('/qc'),
         apiRequest('/stock-adjust'),
+        apiRequest('/grn'),
       ])
+      if (grnRes?.status === 'fulfilled' && Array.isArray(grnRes.value)) {
+        setGrnList(grnRes.value)
+      }
 
       // 1. Process Products
       let loadedProds = []
@@ -312,16 +318,17 @@ export default function IssueDispatch() {
     loadMasterData()
   }, [])
 
-  // Check if a batch or product is on Quality Hold or Lab Test Failed (Strict QC Gate)
+  // Check if a batch or product is on Quality Hold, Lab Test Failed, or Lab Test Needed but not Passed
   const getBatchBlockStatus = (batchNo, productName, sku, prodId) => {
-    if (!batchNo) return { isBlocked: false, reason: '' }
     const bUpper = (batchNo || '').trim().toUpperCase()
     const pUpper = (productName || '').trim().toUpperCase()
+    const sUpper = (sku || '').trim().toUpperCase()
 
     // 1. Check QC Test Records (QualityCheck)
     const qcMatch = qcRecords.find((q) =>
-      (q.batchNo && q.batchNo.trim().toUpperCase() === bUpper) ||
-      (q.productName && q.productName.trim().toUpperCase() === pUpper && q.batchNo && q.batchNo.trim().toUpperCase() === bUpper)
+      (bUpper && q.batchNo && q.batchNo.trim().toUpperCase() === bUpper) ||
+      (sUpper && q.sku && q.sku.trim().toUpperCase() === sUpper) ||
+      (pUpper && q.productName && q.productName.trim().toUpperCase() === pUpper)
     )
     if (qcMatch) {
       const qStatus = qcMatch.status || ''
@@ -329,7 +336,36 @@ export default function IssueDispatch() {
         return { isBlocked: true, reason: `Lab Test Failed: ${qcMatch.remarks || 'Standard parameters violated'}` }
       }
       if (qStatus.includes('Quarantine') || qStatus.includes('Under Test')) {
-        return { isBlocked: true, reason: 'QC Quarantine / Under Test (Clearance Pending)' }
+        return { isBlocked: true, reason: 'Lab Test In Progress (Clearance Pending)' }
+      }
+    }
+
+    // 1B. Check GRN Lab Test Requirement: if Lab Test Needed, must have a Passed QC record
+    let grnMatMatch = null
+    for (const g of grnList) {
+      if (!Array.isArray(g.materials)) continue
+      const foundMat = g.materials.find(
+        (m) =>
+          (bUpper && m.batchNo && m.batchNo.trim().toUpperCase() === bUpper) ||
+          (sUpper && m.sku && m.sku.trim().toUpperCase() === sUpper) ||
+          (pUpper && m.productName && m.productName.trim().toUpperCase() === pUpper)
+      )
+      if (foundMat) {
+        grnMatMatch = foundMat
+        break
+      }
+    }
+    if (grnMatMatch) {
+      const needsLab =
+        grnMatMatch.labTestRequirement === 'needed' ||
+        grnMatMatch.labTestRequired === true ||
+        grnMatMatch.labTestRequired === 'Needed'
+      const isQcPassed = qcMatch && (qcMatch.status === 'Passed' || (qcMatch.status || '').includes('Pass'))
+      if (needsLab && !isQcPassed) {
+        return {
+          isBlocked: true,
+          reason: 'Lab Test Needed (Not Passed Yet) — Only Passed or Lab Not Needed items can be dispatched',
+        }
       }
     }
 
@@ -499,28 +535,74 @@ export default function IssueDispatch() {
     }
   }
 
-  // When opening modal, initialize default form values with 1 default consignment item
+  // When opening modal, initialize blank form values with 1 consignment item
   const handleOpenNewModal = () => {
-    const defaultCust = customers.length > 0 ? customers[0].name : 'Reliance Retail Mega Hub'
     const defaultProd = products.length > 0 ? products[0] : null
     const initialshadeId = defaultProd?.shadeId || (shadesList.length > 0 ? shadesList[0].id : 'SH01')
     const firstItem = createDefaultDispatchItem(defaultProd, initialshadeId, shadesList)
 
     setNewDispatch({
-      customerUnit: defaultCust,
-      poIndentNo: `SO-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+      customerUnit: '',
+      poIndentNo: '',
       shadeId: initialshadeId,
-      dispatchType: 'Outward Customer Sale',
-      vehicleNo: recentVehicles.length > 0 ? recentVehicles[0].vehicleNo : 'DL-1L-AA-5544',
-      driverName: recentVehicles.length > 0 ? recentVehicles[0].driverName : 'Mohd. Imran',
-      contactNo: recentVehicles.length > 0 ? (recentVehicles[0].contact || '+91 98711 22334') : '+91 98711 22334',
-      dispatchOfficer: 'Warehouse Manager',
-      expectedDelivery: 'Today',
-      remarks: 'Scheduled retail replenishment multi-item consignment.',
+      dispatchType: 'Outward Dispatch',
+      vehicleNo: '',
+      driverName: '',
+      contactNo: '',
+      dispatchOfficer: '',
+      expectedDelivery: '',
+      remarks: '',
       items: [firstItem],
     })
     setActiveIssueStep(1)
     setShowNewDispatchModal(true)
+  }
+
+  // Add a product to Step 2 consignment by scanning/entering QR or Barcode
+  const handleAddItemByQr = () => {
+    const raw = (qrScanInput || '').trim()
+    if (!raw) {
+      triggerToast('Please scan or enter a QR / Barcode / SKU first.', 'error')
+      return
+    }
+
+    const parsed = {}
+    if (raw.includes('\n') || raw.includes(':')) {
+      raw.split('\n').forEach((line) => {
+        const idx = line.indexOf(':')
+        if (idx > 0) {
+          parsed[line.slice(0, idx).trim().toLowerCase()] = line.slice(idx + 1).trim()
+        }
+      })
+    }
+
+    const norm = (s) => String(s || '').trim().toLowerCase()
+    const skuTarget = norm(parsed['sku'] || raw)
+    const prodTarget = norm(parsed['product'] || raw)
+
+    const matchedProd = products.find(
+      (p) =>
+        norm(p.sku) === skuTarget ||
+        norm(p.name) === prodTarget ||
+        norm(p.sku) === norm(raw) ||
+        norm(p.name).includes(norm(raw))
+    )
+
+    if (!matchedProd) {
+      triggerToast(`No product found matching "${raw}"`, 'error')
+      return
+    }
+
+    const newItem = createDefaultDispatchItem(matchedProd, newDispatch.shadeId, shadesList)
+    if (parsed['storage zone']) newItem.locationCode = parsed['storage zone']
+    if (parsed['expiry date'] || parsed['expiry']) newItem.expiryDate = parsed['expiry date'] || parsed['expiry']
+
+    setNewDispatch((prev) => ({
+      ...prev,
+      items: [...(prev.items || []), newItem],
+    }))
+    setQrScanInput('')
+    triggerToast(`✓ Added ${matchedProd.name} via QR/Barcode scan!`)
   }
 
   // Add another item to the outward issue consignment
@@ -1356,17 +1438,17 @@ export default function IssueDispatch() {
     }
   }
 
-  // Handle Advance Status Workflow
+  // Direct Dispatch / Delivery Status Workflow
   const handleAdvanceStatus = async (id) => {
     const item = dispatches.find((d) => d.id === id)
     if (!item) return
 
-    let nextStatus = 'QR Verified / Ready'
-    if (item.status === 'Draft / Picklist' || item.status === 'Pending') nextStatus = 'QR Verified / Ready'
-    else if (item.status === 'QR Verified / Ready') nextStatus = 'Dispatched'
-    else if (item.status === 'Dispatched') nextStatus = 'In Transit'
-    else if (item.status === 'In Transit') nextStatus = 'Delivered'
-    else nextStatus = 'Delivered'
+    let nextStatus = 'Dispatched'
+    if (item.status === 'Draft / Picklist' || item.status === 'Pending' || item.status === 'QR Verified / Ready') {
+      nextStatus = 'Dispatched'
+    } else {
+      nextStatus = 'Delivered'
+    }
 
     setDispatches(prev =>
       prev.map((d) => (d.id === id ? { ...d, status: nextStatus } : d))
@@ -1523,14 +1605,6 @@ export default function IssueDispatch() {
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-indigo-600' : ''}`} />
           </button>
-
-          <Link
-            to="/checkout-qr"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-xs transition shrink-0"
-          >
-            <QrCode className="w-3.5 h-3.5 text-slate-500" />
-            <span>QR Checkout</span>
-          </Link>
 
           <button
             type="button"
@@ -1844,6 +1918,7 @@ export default function IssueDispatch() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50/75 border-b border-slate-200/80 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+                <th className="py-3 px-4 min-w-[140px] text-center">Actions</th>
                 <th className="py-3 px-4 w-12 text-center">#</th>
                 <th className="py-3 px-4 min-w-[140px]">Dispatch &amp; Date</th>
                 <th className="py-3 px-4 min-w-[130px]">PO / Indent</th>
@@ -1854,7 +1929,6 @@ export default function IssueDispatch() {
                 <th className="py-3 px-4 min-w-[140px]">Vehicle &amp; Driver</th>
                 <th className="py-3 px-4 min-w-[100px] text-center">QC Check</th>
                 <th className="py-3 px-4 min-w-[120px] text-center">Status</th>
-                <th className="py-3 px-4 min-w-[140px] text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1880,6 +1954,56 @@ export default function IssueDispatch() {
                   const globalIdx = (currentPage - 1) * perPage + idx + 1
                   return (
                     <tr key={row.id} className="hover:bg-slate-50/60 transition group">
+                      <td className="py-3 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          {/* Load Cargo Action Button (only when not Delivered) */}
+                          {row.status !== 'Delivered' && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenLoadItemsModal(row)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition cursor-pointer shadow-2xs"
+                              title="Load cargo into vehicle (Add items to this truck)"
+                            >
+                              <Truck className="w-3.5 h-3.5 text-indigo-600" />
+                              <span>Load</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setShowDetailsModal(row)}
+                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition cursor-pointer"
+                            title="View Dispatch Manifest"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-slate-600" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setShowGatePassModal(row)}
+                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition cursor-pointer"
+                            title="Print Gate Pass Slip"
+                          >
+                            <Printer className="w-3.5 h-3.5 text-slate-600" />
+                          </button>
+
+                          {row.status !== 'Delivered' && (
+                            <button
+                              type="button"
+                              onClick={() => handleAdvanceStatus(row.id)}
+                              className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition cursor-pointer flex items-center gap-1"
+                              title="Advance Dispatch Status"
+                            >
+                              <span>
+                                {row.status === 'Draft / Picklist' || row.status === 'Pending' || row.status === 'QR Verified / Ready'
+                                  ? 'Dispatch'
+                                  : 'Deliver'}
+                              </span>
+                              <ArrowRight className="w-2.5 h-2.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
                       <td className="py-3 px-4 text-center text-slate-400 font-mono text-[11px]">
                         {globalIdx}
                       </td>
@@ -2004,67 +2128,6 @@ export default function IssueDispatch() {
                         </span>
                       </td>
 
-                      <td className="py-3 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          {/* Load Cargo Action Button */}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenLoadItemsModal(row)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition cursor-pointer shadow-2xs"
-                            title="Load cargo into vehicle (Add items to this truck)"
-                          >
-                            <Truck className="w-3.5 h-3.5 text-indigo-600" />
-                            <span>Load</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setShowDetailsModal(row)}
-                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition cursor-pointer"
-                            title="View Dispatch Manifest"
-                          >
-                            <Eye className="w-3.5 h-3.5 text-slate-600" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setShowGatePassModal(row)}
-                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition cursor-pointer"
-                            title="Print Gate Pass Slip"
-                          >
-                            <Printer className="w-3.5 h-3.5 text-slate-600" />
-                          </button>
-
-                          {row.status !== 'Delivered' ? (
-                            <button
-                              type="button"
-                              onClick={() => handleAdvanceStatus(row.id)}
-                              className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition cursor-pointer flex items-center gap-1"
-                              title="Advance Dispatch Status"
-                            >
-                              <span>
-                                {row.status === 'Draft / Picklist' || row.status === 'Pending'
-                                  ? 'Verify'
-                                  : row.status === 'QR Verified / Ready'
-                                  ? 'Dispatch'
-                                  : row.status === 'Dispatched'
-                                  ? 'In Transit'
-                                  : 'Deliver'}
-                              </span>
-                              <ArrowRight className="w-2.5 h-2.5" />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setDeleteConfirmId(row.id)}
-                              className="p-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-600 transition cursor-pointer"
-                              title="Delete Dispatch"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
                     </tr>
                   )
                 })
@@ -2193,37 +2256,37 @@ export default function IssueDispatch() {
               {/* ========================================================= */}
               {activeIssueStep === 1 && (
                 <div className="space-y-4">
-                  <div className="bg-slate-900 text-white p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-4 shadow-sm">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-800 gap-2">
+                  <div className="bg-slate-50 text-slate-800 p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-4 shadow-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-2">
                       <div className="flex items-center gap-2.5">
                         <span className="w-7 h-7 rounded-xl bg-indigo-600 text-white font-black text-xs flex items-center justify-center shadow-xs">
                           1
                         </span>
                         <div>
-                          <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                          <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
                             <span>Step 1: Issue &amp; Vehicle Setup</span>
-                            <span className="text-[10px] normal-case font-semibold text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-800/60">
-                              Vehicle-Level Details (Single Setup)
+                            <span className="text-[10px] normal-case font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                              Vehicle-Level Details
                             </span>
                           </h4>
-                          <p className="text-[11px] text-slate-400 mt-0.5">
+                          <p className="text-[11px] text-slate-500 mt-0.5">
                             Vehicle Number, Driver, and Destination are configured once — the full truck delivers to a single destination
                           </p>
                         </div>
                       </div>
-                      <span className="text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 px-2.5 py-1 rounded-lg border border-indigo-500/30 self-start sm:self-auto">
-                        🚚 1 Truck = 1 Destination
+                      <span className="text-[10px] font-mono font-bold bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-lg border border-indigo-200 self-start sm:self-auto">
+                        1 Truck = 1 Destination
                       </span>
                     </div>
 
                     {/* Sub-row 1: Vehicle No, Driver Name, Driver Mobile */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
                           1. Vehicle / Truck Number *
                         </label>
-                        <div className="flex rounded-xl overflow-hidden border border-slate-700 focus-within:border-indigo-400 bg-slate-800 shadow-2xs">
-                          <span className="inline-flex items-center px-2.5 bg-slate-700 text-[10px] font-black text-amber-400 select-none">
+                        <div className="flex rounded-xl overflow-hidden border border-slate-300 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 bg-white shadow-2xs">
+                          <span className="inline-flex items-center px-2.5 bg-slate-100 border-r border-slate-200 text-[10px] font-black text-slate-700 select-none">
                             IND
                           </span>
                           <input
@@ -2231,8 +2294,8 @@ export default function IssueDispatch() {
                             required
                             value={newDispatch.vehicleNo}
                             onChange={(e) => setNewDispatch({ ...newDispatch, vehicleNo: e.target.value.toUpperCase() })}
-                            placeholder="DL-1L-AA-5544"
-                            className="w-full px-2.5 py-2 text-xs font-mono font-bold uppercase text-white bg-transparent outline-none placeholder:text-slate-500"
+                            placeholder="Enter vehicle no..."
+                            className="w-full px-2.5 py-2 text-xs font-mono font-bold uppercase text-slate-800 bg-transparent outline-none placeholder:text-slate-400"
                           />
                         </div>
                         {/* Quick suggestion from yard vehicles */}
@@ -2251,7 +2314,7 @@ export default function IssueDispatch() {
                                     contactNo: v.contact || prev.contactNo,
                                   }))
                                 }
-                                className="text-[9px] font-mono bg-slate-800 hover:bg-slate-700 text-indigo-300 px-1.5 py-0.5 rounded border border-slate-700 transition cursor-pointer shrink-0"
+                                className="text-[9px] font-mono bg-white hover:bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded border border-slate-200 transition cursor-pointer shrink-0"
                                 title="Click to populate this vehicle"
                               >
                                 {v.vehicleNo}
@@ -2262,7 +2325,7 @@ export default function IssueDispatch() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
                           2. Driver Full Name *
                         </label>
                         <input
@@ -2270,32 +2333,39 @@ export default function IssueDispatch() {
                           required
                           value={newDispatch.driverName}
                           onChange={(e) => setNewDispatch({ ...newDispatch, driverName: e.target.value })}
-                          placeholder="Mohd. Imran"
-                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-400 placeholder:text-slate-500"
+                          placeholder="Enter driver name..."
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-slate-400"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
                           3. Driver Phone Contact *
                         </label>
                         <input
                           type="tel"
+                          inputMode="numeric"
+                          maxLength={10}
                           required
                           value={newDispatch.contactNo}
-                          onChange={(e) => setNewDispatch({ ...newDispatch, contactNo: e.target.value })}
-                          placeholder="+91 98711 22334"
-                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-indigo-400 placeholder:text-slate-500"
+                          onChange={(e) =>
+                            setNewDispatch({
+                              ...newDispatch,
+                              contactNo: e.target.value.replace(/\D/g, '').slice(0, 10),
+                            })
+                          }
+                          placeholder="Enter 10-digit phone number..."
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-slate-400"
                         />
                       </div>
                     </div>
 
-                    {/* Sub-row 2: Destination Hub, PO/Indent, Origin Shed & Dispatch Type */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80">
-                      <div className="sm:col-span-1">
-                        <label className="block text-[11px] font-bold text-slate-300 mb-1 flex items-center justify-between">
+                    {/* Sub-row 2: Destination Hub, PO/Indent, Origin Shed & Remark */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3 border-t border-slate-200">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center justify-between">
                           <span>4. Destination Hub *</span>
-                          <span className="text-[9px] text-amber-400 font-semibold">Truck Level</span>
+                          <span className="text-[9px] text-indigo-600 font-semibold">Truck Level</span>
                         </label>
                         {customers.length > 0 ? (
                           <div className="space-y-1.5">
@@ -2310,6 +2380,7 @@ export default function IssueDispatch() {
                                 })),
                                 { value: 'CUSTOM', label: '+ Enter Custom Customer Hub...' },
                               ]}
+                              zIndexClass="z-40"
                             />
                             {newDispatch.customerUnit === 'CUSTOM' && (
                               <input
@@ -2317,7 +2388,7 @@ export default function IssueDispatch() {
                                 required
                                 placeholder="Type custom destination hub name..."
                                 onChange={(e) => setNewDispatch({ ...newDispatch, customerUnit: e.target.value })}
-                                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-400 placeholder:text-slate-500"
+                                className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-slate-400"
                               />
                             )}
                           </div>
@@ -2327,14 +2398,14 @@ export default function IssueDispatch() {
                             required
                             value={newDispatch.customerUnit}
                             onChange={(e) => setNewDispatch({ ...newDispatch, customerUnit: e.target.value })}
-                            placeholder="e.g. Reliance Retail Mega Hub, Noida"
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-400 placeholder:text-slate-500"
+                            placeholder="Enter destination hub..."
+                            className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-slate-400"
                           />
                         )}
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
                           5. PO / Indent Reference *
                         </label>
                         <input
@@ -2342,28 +2413,31 @@ export default function IssueDispatch() {
                           required
                           value={newDispatch.poIndentNo}
                           onChange={(e) => setNewDispatch({ ...newDispatch, poIndentNo: e.target.value })}
-                          placeholder="SO-2026-9041"
-                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-400 placeholder:text-slate-500"
+                          placeholder="Enter PO / Indent no..."
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-slate-400"
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-300 mb-1">Origin Shed *</label>
-                          <CustomSelect
-                            value={newDispatch.shadeId}
-                            onChange={(val) => setNewDispatch({ ...newDispatch, shadeId: val })}
-                            options={shadesList.map((s) => ({ value: s.id, label: s.name }))}
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-300 mb-1">Dispatch Type *</label>
-                          <CustomSelect
-                            value={newDispatch.dispatchType}
-                            onChange={(val) => setNewDispatch({ ...newDispatch, dispatchType: val })}
-                            options={typeOptions.filter((t) => t.value !== 'ALL')}
-                          />
-                        </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">6. Origin Shed *</label>
+                        <CustomSelect
+                          value={newDispatch.shadeId}
+                          onChange={(val) => setNewDispatch({ ...newDispatch, shadeId: val })}
+                          options={shadesList.map((s) => ({ value: s.id, label: s.name }))}
+                          zIndexClass="z-30"
+                          dropUp
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">7. Remark</label>
+                        <input
+                          type="text"
+                          value={newDispatch.remarks}
+                          onChange={(e) => setNewDispatch({ ...newDispatch, remarks: e.target.value })}
+                          placeholder="Enter remark..."
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-slate-400"
+                        />
                       </div>
                     </div>
                   </div>
@@ -2406,33 +2480,62 @@ export default function IssueDispatch() {
               {/* ========================================================= */}
               {activeIssueStep === 2 && (
                 <div className="space-y-4">
-                  {/* Vehicle Consignment Summary Header Banner */}
-                  <div className="bg-slate-900 text-white p-3.5 sm:p-4 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                  {/* Vehicle Consignment Summary Header Banner (Light Theme) */}
+                  <div className="bg-slate-50 text-slate-800 p-3.5 sm:p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
                         <Truck className="w-5 h-5" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-black text-amber-400 text-sm tracking-wider">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-black text-indigo-700 text-sm tracking-wider">
                             {newDispatch.vehicleNo}
                           </span>
-                          <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded border border-slate-700">
+                          <span className="text-[10px] bg-white text-slate-600 px-2 py-0.5 rounded border border-slate-200">
                             Driver: {newDispatch.driverName} ({newDispatch.contactNo})
                           </span>
                         </div>
-                        <p className="text-xs text-slate-300 mt-0.5">
-                          Destination: <strong className="text-white">{newDispatch.customerUnit}</strong> • PO: {newDispatch.poIndentNo} • Shed: {newDispatch.shadeId}
+                        <p className="text-xs text-slate-600 mt-0.5">
+                          Destination: <strong className="text-slate-900">{newDispatch.customerUnit}</strong> • PO: {newDispatch.poIndentNo} • Shed: {newDispatch.shadeId}
                         </p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveIssueStep(1)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition border border-slate-700 self-start sm:self-auto cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition border border-slate-300 self-start sm:self-auto cursor-pointer shadow-2xs"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit Vehicle Details</span>
+                    </button>
+                  </div>
+
+                  {/* Quick QR / Barcode Scan Bar to Add Product */}
+                  <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-indigo-900 shrink-0">
+                      <QrCode className="w-4 h-4 text-indigo-600" />
+                      <span>Scan QR / Barcode:</span>
+                    </div>
+                    <input
+                      type="text"
+                      value={qrScanInput}
+                      onChange={(e) => setQrScanInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          handleAddItemByQr()
+                        }
+                      }}
+                      placeholder="Scan product QR / Barcode or enter SKU to add item..."
+                      className="flex-1 bg-white border border-indigo-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddItemByQr}
+                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer shrink-0 flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Scanned Product</span>
                     </button>
                   </div>
 
@@ -2536,8 +2639,7 @@ export default function IssueDispatch() {
                                 <CustomSelect
                                   value={item.productId}
                                   onChange={(val) => handleUpdateDispatchItem(item.id, 'productId', val)}
-                                  options={[
-                                    ...products.map((p) => {
+                                    options={products.map((p) => {
                                       const isProdBlocked =
                                         p.status === 'Hold' || p.qcStatus === 'Failed' || p.isHold === true
                                       return {
@@ -2548,9 +2650,7 @@ export default function IssueDispatch() {
                                           : `SKU: ${p.sku} | Stock: ${p.currentStock || 0} ${p.baseUnit || 'Kg'}`,
                                         disabled: isProdBlocked,
                                       }
-                                    }),
-                                    { value: 'CUSTOM', label: '+ Type Custom Product Name...' },
-                                  ]}
+                                    })}
                                   placeholder="Select product from inventory..."
                                 />
                                 {item.productId === 'CUSTOM' && (
@@ -2580,51 +2680,21 @@ export default function IssueDispatch() {
                               </div>
                             </div>
 
-                            {/* Batch-wise Entry & Expiry Date / ESL */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white p-3 rounded-xl border border-slate-200">
-                              <div>
-                                <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center justify-between">
-                                  <span>Batch Number (Batch-wise Entry) *</span>
-                                  {item.isBlocked ? (
-                                    <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
-                                      ⛔ Restricted
-                                    </span>
-                                  ) : (
-                                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                                      ✓ Passed Batch
-                                    </span>
-                                  )}
-                                </label>
-                                <CustomSelect
-                                  value={item.batchNo}
-                                  onChange={(val) => handleSelectBatch(item.id, val)}
-                                  options={productBatches.map((b) => ({
-                                    value: b.batchNo,
-                                    label: b.isBlocked ? `⛔ ${b.batchNo} (ROK - HOLD / LAB FAILED)` : b.batchNo,
-                                    sublabel: b.isBlocked
-                                      ? `⛔ ${b.blockReason.toUpperCase()} (Cannot Select) | Exp: ${b.expiryDate}`
-                                      : `Exp: ${b.expiryDate} (${b.eslText}) | Stock: ${b.qty} | QC: Passed`,
-                                    disabled: b.isBlocked,
-                                  }))}
-                                  placeholder="Select QC-Passed Batch..."
-                                />
-                              </div>
-
-                              <div>
-                                <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center justify-between">
-                                  <span>Batch Expiry Date &amp; ESL *</span>
-                                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                                    ESL: {itemEsl.eslText}
-                                  </span>
-                                </label>
-                                <input
-                                  type="date"
-                                  required
-                                  value={item.expiryDate}
-                                  onChange={(e) => handleUpdateDispatchItem(item.id, 'expiryDate', e.target.value)}
-                                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                                />
-                              </div>
+                            {/* Expiry Date / ESL (Batch field removed) */}
+                            <div className="bg-white p-3 rounded-xl border border-slate-200">
+                              <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center justify-between">
+                                <span>Expiry Date &amp; ESL *</span>
+                                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                  ESL: {itemEsl.eslText}
+                                </span>
+                              </label>
+                              <input
+                                type="date"
+                                required
+                                value={item.expiryDate}
+                                onChange={(e) => handleUpdateDispatchItem(item.id, 'expiryDate', e.target.value)}
+                                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                              />
                             </div>
 
                             {/* Dual Outward Quantities Box */}
@@ -2817,17 +2887,27 @@ export default function IssueDispatch() {
                       </button>
 
                       <button
+                        type="button"
+                        disabled={submitting || consignmentSummary.hasBlockedItems || consignmentSummary.hasOverStock}
+                        onClick={handleCreateDispatch}
+                        className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition cursor-pointer flex items-center gap-2"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Save</span>
+                      </button>
+
+                      <button
                         type="submit"
                         disabled={submitting || consignmentSummary.hasBlockedItems || consignmentSummary.hasOverStock}
                         className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer flex items-center gap-2"
                         title={
                           consignmentSummary.hasBlockedItems
-                            ? 'Gate Pass cannot be generated because consignment contains items on Quality Hold or Lab Fail status'
-                            : 'Dispatch Vehicle & Generate Gate Pass'
+                            ? 'Cannot dispatch because consignment contains items pending Lab Test, Lab Failed, or on Quality Hold'
+                            : 'Save & Dispatch Vehicle'
                         }
                       >
                         {submitting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                        <span>🚀 Dispatch &amp; Generate Single Gate Pass</span>
+                        <span>Save &amp; Dispatch</span>
                       </button>
                     </div>
                   </div>
@@ -2992,7 +3072,10 @@ export default function IssueDispatch() {
             <div id="printable-issue-dispatch-gatepass" className="printable-area mt-4 p-5 bg-white border border-slate-300 rounded-xl shadow-xs space-y-3.5 text-xs font-mono">
               {/* Slip Header */}
               <div className="text-center border-b-2 border-slate-800 pb-3">
-                <h2 className="text-base font-black tracking-tight text-slate-900">CENTRAL LOGISTICS &amp; WAREHOUSE MANAGEMENT</h2>
+                <div className="flex items-center justify-center gap-2.5 mb-1">
+                  <img src="/logo.png" alt="SmartDepot Control Logo" className="w-8 h-6 rounded object-cover border border-slate-200" />
+                  <h2 className="text-base font-black tracking-tight text-slate-900">SMARTDEPOT CONTROL</h2>
+                </div>
                 <p className="text-[11px] text-slate-700 font-extrabold uppercase tracking-wide">
                   OFFICIAL VEHICLE OUTWARD GATE PASS &amp; CONSIGNMENT SUMMARY SLIP
                 </p>
@@ -3011,7 +3094,7 @@ export default function IssueDispatch() {
                 <div>
                   <span className="text-[9px] text-slate-500 uppercase font-bold block">1. Origin Facility / Shed</span>
                   <strong className="text-slate-900 font-bold block mt-0.5 text-xs">
-                    Central Warehouse • {showGatePassModal.shadeId || 'Shed 1: Grains & Pulses'}
+                    SmartDepot Control • Army Supply Depot Lucknow • {showGatePassModal.shadeId || 'Shed 1: Grains & Pulses'}
                   </strong>
                   <span className="text-[10px] text-slate-500 font-sans block mt-0.5">
                     Warehouse Outward Gate No. 2 • Storage Staging Area

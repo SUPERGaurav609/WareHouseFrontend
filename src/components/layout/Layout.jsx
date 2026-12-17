@@ -21,7 +21,7 @@ export default function Layout({ children }) {
         <footer className="py-2 sm:py-0 sm:h-9 bg-white border-t border-slate-200 px-3 sm:px-6 flex flex-col sm:flex-row items-center justify-between text-[10px] sm:text-[11px] text-slate-500 shrink-0 select-none gap-1 sm:gap-0">
           <div className="flex items-center gap-1.5 sm:gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-            <span className="text-slate-700 font-semibold truncate">Warehouse MS</span>
+            <span className="text-slate-700 font-semibold truncate">SmartDepot Control</span>
             <span className="text-slate-300">|</span>
             <span className="text-slate-500 truncate">Authorized Session</span>
           </div>
