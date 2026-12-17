@@ -465,16 +465,16 @@ export default function LocationMaster() {
         key={`${rowNum}-${colNum}`}
         onClick={() => handleInspectCell(cell)}
         title={`${cell.code} • ${isOccupied ? cell.productName + ' (' + cell.currentStock + ' qty)' : 'Available Empty Slot'}`}
-        className={`relative group rounded-xl p-2.5 transition-all duration-200 cursor-pointer flex flex-col justify-between select-none shadow-xs min-h-[114px] min-w-[115px] border ${
+        className={`relative group rounded-xl p-2.5 transition-all duration-200 cursor-pointer flex flex-col justify-between select-none min-h-[104px] border overflow-hidden ${
           isDimmed ? 'opacity-20 grayscale scale-95' : ''
         } ${
           isFull
-            ? 'bg-rose-600 text-white border-rose-500 shadow-rose-600/30 hover:scale-[1.02]'
+            ? 'bg-gradient-to-b from-rose-500 to-rose-600 text-white border-rose-700 shadow-[0_4px_0_0_#be123c] hover:-translate-y-1 hover:shadow-[0_6px_0_0_#be123c]'
             : isOccupied
-            ? 'bg-emerald-600 text-white border-emerald-500 shadow-emerald-600/30 hover:scale-[1.02]'
+            ? 'bg-gradient-to-b from-emerald-500 to-emerald-600 text-white border-emerald-700 shadow-[0_4px_0_0_#047857] hover:-translate-y-1 hover:shadow-[0_6px_0_0_#047857]'
             : isBlocked
-            ? 'bg-amber-500 text-white border-amber-400 shadow-amber-500/30 hover:scale-[1.02]'
-            : 'bg-white hover:bg-indigo-50/70 border-2 border-dashed border-slate-300 hover:border-indigo-400 text-slate-800 hover:scale-[1.02] shadow-2xs'
+            ? 'bg-gradient-to-b from-amber-400 to-amber-500 text-white border-amber-600 shadow-[0_4px_0_0_#b45309] hover:-translate-y-1 hover:shadow-[0_6px_0_0_#b45309]'
+            : 'bg-gradient-to-b from-white to-slate-50 hover:from-indigo-50/50 hover:to-white border-2 border-dashed border-slate-300 hover:border-indigo-400 text-slate-800 shadow-[0_3px_0_0_#cbd5e1] hover:-translate-y-0.5'
         }`}
       >
         {/* Top: Cell Code + Qty Pill / Status Badge */}
@@ -502,49 +502,29 @@ export default function LocationMaster() {
         </div>
 
         {/* Middle: Product Name or Empty Indicator */}
-        <div className="my-1.5 min-h-[38px] flex flex-col justify-center">
+        <div className="my-1.5 min-h-[34px] flex flex-col justify-center">
           {cell.productName ? (
-            <div>
-              <p className="text-xs font-bold leading-tight line-clamp-2 text-white drop-shadow-2xs" title={cell.productName}>
-                {cell.productName}
-              </p>
-              {cell.batchNo && (
-                <p className="text-[10px] font-mono text-emerald-100 truncate mt-0.5" title={`Batch: ${cell.batchNo}`}>
-                  Bth: {cell.batchNo}
-                </p>
-              )}
-            </div>
+            <p className="text-[11px] font-bold leading-snug line-clamp-2 text-white" title={cell.productName}>
+              {cell.productName}
+            </p>
           ) : (
-            <div className="py-1 text-center">
-              <p className="text-xs font-bold text-slate-700">Empty Slot</p>
-              <p className="text-[10px] text-slate-400">Available Bin</p>
+            <div className="py-0.5 text-center">
+              <p className="text-[11px] font-bold text-slate-700">Empty Slot</p>
+              <p className="text-[9px] text-slate-400">Available Bin</p>
             </div>
           )}
         </div>
 
-        {/* Bottom Bar: Position & ESL / Deck Level */}
+        {/* Bottom Bar: Deck Level */}
         <div className={`text-[9px] font-mono flex items-center justify-between pt-1 border-t gap-1 ${
           isEmpty ? 'border-slate-100 text-slate-500' : 'border-white/20 text-white/90'
         }`}>
-          {isOccupied ? (
-            <>
-              <span className="text-[9px] font-sans font-bold bg-white/20 px-1 py-0.2 rounded truncate" title={esl.fullBadge}>
-                {esl.eslText}
-              </span>
-              <span className="text-[9px] font-sans font-semibold text-emerald-100 whitespace-nowrap">
-                {isLowerDeck ? 'Lower Deck' : 'Upper Deck'}
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="text-[9px] font-sans text-slate-500 whitespace-nowrap">
-                Shelf {colNum}
-              </span>
-              <span className="text-[9px] font-sans font-semibold text-indigo-600 whitespace-nowrap">
-                {isLowerDeck ? 'Lower Deck' : 'Upper Deck'}
-              </span>
-            </>
-          )}
+          <span className="text-[9px] font-sans text-current opacity-85 truncate">
+            {isOccupied ? esl.eslText : `Slot ${colNum}`}
+          </span>
+          <span className={`text-[9px] font-sans font-semibold whitespace-nowrap ${isEmpty ? 'text-indigo-600' : 'text-white'}`}>
+            {isLowerDeck ? 'Lower' : 'Upper'}
+          </span>
         </div>
       </div>
     )
@@ -575,7 +555,11 @@ export default function LocationMaster() {
     ).length
 
     return (
-      <div key={rack._id || rack.rackNumber} className="bg-slate-50/95 rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3.5">
+      <div
+        key={rack._id || rack.rackNumber}
+        className="bg-white rounded-2xl p-4 border-2 border-slate-200 border-b-4 border-b-slate-300 shadow-md space-y-3.5"
+        style={{ perspective: '1000px' }}
+      >
         {/* Rack Header */}
         <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
           <div className="flex items-center gap-2">
@@ -631,9 +615,9 @@ export default function LocationMaster() {
                   </span>
                 </div>
 
-                {/* Columns / Slots Grid with Minimum Width for Spacious Cards */}
-                <div className="overflow-x-auto pb-1.5 scrollbar-thin">
-                  <div className="grid grid-cols-6 gap-2.5 min-w-[740px]">
+                {/* 3D Shelf Beam & Slots Grid (Fits all 6 columns cleanly) */}
+                <div className="bg-slate-100/90 p-2.5 rounded-xl border border-slate-200 border-b-4 border-b-slate-300 shadow-inner">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {Array.from({ length: Number(rack.columns) || 6 }).map((_, cIdx) => {
                       const colNum = cIdx + 1
                       const cellCode = `${rack.shadeCode}-${rack.rackNumber}-R${rowNum}-C${colNum}`
@@ -1062,32 +1046,32 @@ export default function LocationMaster() {
             </Link>
           </div>
         ) : (
-          /* THE PHYSICAL GODOWN HALL BLUEPRINT */
-          <div className="bg-slate-900 rounded-3xl p-4 sm:p-6 border-2 border-slate-800 shadow-xl space-y-5 text-white">
+          /* THE PHYSICAL GODOWN HALL BLUEPRINT (3D LIGHT THEME) */
+          <div className="bg-slate-100/90 rounded-3xl p-4 sm:p-6 border-2 border-slate-200 shadow-sm space-y-5 text-slate-800">
             {/* SHED TITLE & IDENTITY HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-700/80 gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
               <div className="flex items-center gap-3">
                 <span className="px-3 py-1 rounded-xl font-mono font-black text-sm bg-indigo-600 text-white shadow-xs">
                   {currentActiveshade ? currentActiveshade.code : 'SHED'}
                 </span>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-base font-black text-white tracking-tight">
+                    <h3 className="text-base font-black text-slate-900 tracking-tight">
                       {currentActiveshade ? (currentActiveshade.name || '').replace(/shade/gi, 'Shed') : 'Warehouse Storage Hall'}
                     </h3>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                      LIVE FLOOR MAP
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+                      LIVE 3D FLOOR MAP
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-500 mt-0.5">
                     {currentActiveshade ? (currentActiveshade.description || '').replace(/shade/gi, 'Shed') : ''} • {activeshadeRacks.length} Storage Racks Installed
                   </p>
                 </div>
               </div>
 
               {/* Switch Sheds Shortcut Pills */}
-              <div className="flex items-center gap-1.5 bg-slate-800/80 p-1.5 rounded-xl border border-slate-700/80 overflow-x-auto no-scrollbar">
-                <span className="text-[10px] font-bold text-slate-400 uppercase px-1">Switch Shed:</span>
+              <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 overflow-x-auto no-scrollbar shadow-2xs">
+                <span className="text-[10px] font-bold text-slate-500 uppercase px-1">Switch Shed:</span>
                 {shades.map((s) => (
                   <button
                     key={s.code}
@@ -1096,7 +1080,7 @@ export default function LocationMaster() {
                     className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition cursor-pointer ${
                       activeshadeCode === s.code
                         ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'text-slate-400 hover:text-white hover:bg-slate-700'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                     }`}
                   >
                     {s.code}
@@ -1106,33 +1090,33 @@ export default function LocationMaster() {
             </div>
 
             {/* FRONT: MAIN SHUTTER & UNLOADING DOCK (GATE 01) */}
-            <div className="bg-gradient-to-r from-slate-800 via-slate-800/90 to-slate-800 border border-slate-700/80 rounded-2xl p-3 text-center shadow-inner relative overflow-hidden">
-              <div className="flex items-center justify-center gap-3 text-xs sm:text-sm font-black tracking-widest text-amber-400 uppercase">
-                <Truck className="w-4 h-4 text-amber-400 animate-pulse shrink-0" />
+            <div className="bg-gradient-to-r from-amber-50 via-white to-amber-50 border-2 border-amber-300/80 rounded-2xl p-3 text-center shadow-xs relative overflow-hidden">
+              <div className="flex items-center justify-center gap-3 text-xs sm:text-sm font-black tracking-widest text-amber-800 uppercase">
+                <Truck className="w-4 h-4 text-amber-600 animate-pulse shrink-0" />
                 <span>▲ MAIN ENTRY SHUTTER • UNLOADING DOCK (GATE 01) • ALL GOODS INWARD ▲</span>
-                <Truck className="w-4 h-4 text-amber-400 -scale-x-100 animate-pulse shrink-0" />
+                <Truck className="w-4 h-4 text-amber-600 -scale-x-100 animate-pulse shrink-0" />
               </div>
-              <p className="text-[10px] text-slate-400 mt-0.5">
+              <p className="text-[10px] text-slate-500 mt-0.5">
                 All primary stock inward receiving and dispatch loading routes through this bay
               </p>
             </div>
 
             {/* Active Deck Elevation Subheader */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-slate-800/60 px-4 py-2 rounded-xl border border-slate-700/60 text-xs gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white px-4 py-2.5 rounded-xl border border-slate-200 text-xs gap-2 shadow-2xs">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="font-bold text-slate-200">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="font-bold text-slate-800">
                   {selectedDeck === 'LOWER' ? 'Viewing LOWER DECK (Tier 1 • Ground Level / Heavy Pallets - Rows 1 & 2)' :
                    selectedDeck === 'UPPER' ? 'Viewing UPPER DECK (Tier 2 • Top Elevation / Buffer Pallets - Rows 3 & 4)' :
-                   'Viewing BOTH DECKS (Complete Multi-Tier Floor Plan)'}
+                   'Viewing BOTH DECKS (Complete Multi-Tier 3D Floor Plan)'}
                 </span>
               </div>
-              <div className="flex items-center gap-3 text-[11px] font-mono text-slate-300">
+              <div className="flex items-center gap-3 text-[11px] font-mono text-slate-600">
                 <span>Hall Height: 6.5m Clearance</span>
                 <span>•</span>
-                <span className="text-emerald-400 font-bold">{deckStats.totalOccupied} Occupied</span>
+                <span className="text-emerald-700 font-bold">{deckStats.totalOccupied} Occupied</span>
                 <span>•</span>
-                <span className="text-slate-400 font-bold">{deckStats.totalEmpty} Available</span>
+                <span className="text-slate-500 font-bold">{deckStats.totalEmpty} Available</span>
               </div>
             </div>
 
@@ -1140,43 +1124,43 @@ export default function LocationMaster() {
             <div className="grid grid-cols-1 lg:grid-cols-11 gap-4 items-stretch">
               {/* LEFT WING RACKS (Kinara 1 - Left Wall) */}
               <div className={hallLayout.center.length > 0 && hallLayout.left.length === 0 ? 'hidden' : 'lg:col-span-5 space-y-3.5'}>
-                <div className="flex items-center justify-between text-[11px] font-bold text-indigo-300 border-b border-slate-800 pb-1.5 px-1">
+                <div className="flex items-center justify-between text-[11px] font-bold text-indigo-700 border-b border-slate-200 pb-1.5 px-1">
                   <span>⬅️ WEST WING / LEFT WALL (BAYS A)</span>
-                  <span className="text-[10px] font-mono text-slate-400">{hallLayout.left.length} Racks</span>
+                  <span className="text-[10px] font-mono text-slate-500">{hallLayout.left.length} Racks</span>
                 </div>
                 {hallLayout.left.map((rack) => renderRackBlock(rack, 'Left Wall'))}
               </div>
 
               {/* CENTRAL FORKLIFT GANGWAY / BEECH KA RASTA */}
               {hallLayout.left.length > 0 && hallLayout.right.length > 0 && (
-                <div className="lg:col-span-1 hidden lg:flex flex-col items-center justify-between py-6 px-1 bg-slate-800/60 rounded-2xl border-2 border-dashed border-amber-500/60 text-center select-none shadow-inner">
-                  <div className="flex flex-col items-center gap-1 text-amber-400">
-                    <ArrowUp className="w-4 h-4 text-amber-400 animate-bounce" />
-                    <span className="text-[9px] font-black tracking-widest uppercase bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/30">
+                <div className="lg:col-span-1 hidden lg:flex flex-col items-center justify-between py-6 px-1 bg-slate-200/80 rounded-2xl border-2 border-dashed border-amber-500/70 text-center select-none shadow-inner">
+                  <div className="flex flex-col items-center gap-1 text-amber-700">
+                    <ArrowUp className="w-4 h-4 text-amber-600 animate-bounce" />
+                    <span className="text-[9px] font-black tracking-widest uppercase bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">
                       INWARD
                     </span>
                   </div>
 
                   <div className="flex flex-col items-center gap-2.5 my-auto">
-                    <div className="w-0.5 h-10 border-l-2 border-dashed border-amber-400/60" />
-                    <span className="text-[9px] font-black text-amber-300 uppercase tracking-wider bg-slate-950 px-2 py-1 rounded border border-amber-500/40 shadow-xs whitespace-nowrap">
+                    <div className="w-0.5 h-10 border-l-2 border-dashed border-amber-500/70" />
+                    <span className="text-[9px] font-black text-amber-800 uppercase tracking-wider bg-white px-2 py-1 rounded border border-amber-300 shadow-xs whitespace-nowrap">
                       4.5M FORKLIFT
                     </span>
-                    <span className="text-[8px] font-mono font-bold text-slate-300 uppercase tracking-widest whitespace-nowrap">
+                    <span className="text-[8px] font-mono font-bold text-slate-600 uppercase tracking-widest whitespace-nowrap">
                       CENTRAL AISLE
                     </span>
-                    <div className="w-0.5 h-10 border-l-2 border-dashed border-amber-400/60" />
-                    <span className="text-[9px] font-black text-amber-300 uppercase tracking-wider bg-slate-950 px-2 py-1 rounded border border-amber-500/40 shadow-xs whitespace-nowrap">
+                    <div className="w-0.5 h-10 border-l-2 border-dashed border-amber-500/70" />
+                    <span className="text-[9px] font-black text-amber-800 uppercase tracking-wider bg-white px-2 py-1 rounded border border-amber-300 shadow-xs whitespace-nowrap">
                       KEEP CLEAR
                     </span>
-                    <div className="w-0.5 h-10 border-l-2 border-dashed border-amber-400/60" />
+                    <div className="w-0.5 h-10 border-l-2 border-dashed border-amber-500/70" />
                   </div>
 
-                  <div className="flex flex-col items-center gap-1 text-amber-400">
-                    <span className="text-[9px] font-black tracking-widest uppercase bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/30">
+                  <div className="flex flex-col items-center gap-1 text-amber-700">
+                    <span className="text-[9px] font-black tracking-widest uppercase bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">
                       OUTWARD
                     </span>
-                    <ArrowDown className="w-4 h-4 text-amber-400 animate-bounce" />
+                    <ArrowDown className="w-4 h-4 text-amber-600 animate-bounce" />
                   </div>
                 </div>
               )}
@@ -1184,9 +1168,9 @@ export default function LocationMaster() {
               {/* CENTER RACKS (IF SINGLE OR 3 RACKS) */}
               {hallLayout.center.length > 0 && (
                 <div className={hallLayout.left.length === 0 && hallLayout.right.length === 0 ? 'lg:col-span-11 space-y-3.5' : 'lg:col-span-3 space-y-3.5'}>
-                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-300 border-b border-slate-800 pb-1.5 px-1">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-700 border-b border-slate-200 pb-1.5 px-1">
                     <span>↔️ CENTER ISLAND (BAY C)</span>
-                    <span className="text-[10px] font-mono text-slate-400">{hallLayout.center.length} Racks</span>
+                    <span className="text-[10px] font-mono text-slate-500">{hallLayout.center.length} Racks</span>
                   </div>
                   {hallLayout.center.map((rack) => renderRackBlock(rack, 'Center Island'))}
                 </div>
@@ -1194,18 +1178,18 @@ export default function LocationMaster() {
 
               {/* RIGHT WING RACKS (Kinara 2 - Right Wall) */}
               <div className={hallLayout.center.length > 0 && hallLayout.right.length === 0 ? 'hidden' : 'lg:col-span-5 space-y-3.5'}>
-                <div className="flex items-center justify-between text-[11px] font-bold text-indigo-300 border-b border-slate-800 pb-1.5 px-1">
+                <div className="flex items-center justify-between text-[11px] font-bold text-indigo-700 border-b border-slate-200 pb-1.5 px-1">
                   <span>EAST WING / RIGHT WALL (BAYS B) ➡️</span>
-                  <span className="text-[10px] font-mono text-slate-400">{hallLayout.right.length} Racks</span>
+                  <span className="text-[10px] font-mono text-slate-500">{hallLayout.right.length} Racks</span>
                 </div>
                 {hallLayout.right.map((rack) => renderRackBlock(rack, 'Right Wall'))}
               </div>
             </div>
 
             {/* REAR EMERGENCY FIRE EXIT & BUFFER ZONE */}
-            <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-2.5 text-center">
-              <div className="flex items-center justify-center gap-2 text-[11px] font-bold tracking-wider text-rose-400 uppercase">
-                <span>▼ 🚪 REAR WALL • EMERGENCY FIRE EXIT & INTERNAL BUFFER STAGING AREA ▼</span>
+            <div className="bg-rose-50 border border-rose-200 rounded-2xl p-2.5 text-center">
+              <div className="flex items-center justify-center gap-2 text-[11px] font-bold tracking-wider text-rose-700 uppercase">
+                <span>▼ 🚪 REAR WALL • EMERGENCY FIRE EXIT &amp; INTERNAL BUFFER STAGING AREA ▼</span>
               </div>
             </div>
           </div>

@@ -135,14 +135,15 @@ export default function HoldStock() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isReleasing, setIsReleasing] = useState(false)
 
-  // Load real data from MongoDB (/stock-adjust, /grn, /product)
+  // Load real data from MongoDB (/stock-adjust, /grn, /product, /qc)
   const loadHoldData = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
     try {
-      const [adjRes, grnRes, prodRes] = await Promise.allSettled([
+      const [adjRes, grnRes, prodRes, qcRes] = await Promise.allSettled([
         apiRequest('/stock-adjust'),
         apiRequest('/grn'),
         apiRequest('/product'),
+        apiRequest('/qc'),
       ])
 
       let prods = []
@@ -151,6 +152,7 @@ export default function HoldStock() {
         setProductsList(prods)
       }
 
+      const qcList = qcRes.status === 'fulfilled' && Array.isArray(qcRes.value) ? qcRes.value : []
       let items = []
 
       // 1. Real Quality Hold & Hold Release from MongoDB /api/stock-adjust
@@ -191,37 +193,51 @@ export default function HoldStock() {
           })
       }
 
-      // 2. Load Inward items from GRN flagged as Hold
+      // 2. Load Inward GRN items whose Lab Test is Needed & not yet Passed (plus flagged Hold items)
       if (grnRes.status === 'fulfilled' && Array.isArray(grnRes.value)) {
-        let grnCounter = 1
         grnRes.value.forEach((g) => {
           if (g.materials && g.materials.length > 0) {
-            g.materials.forEach((m) => {
-              if (m.rejectedQty > 0 || g.status === 'HOLD' || g.status === 'QC_PENDING') {
+            g.materials.forEach((m, idx) => {
+              const needsLab =
+                m.labTestRequirement === 'needed' ||
+                m.labTestRequired === true ||
+                m.labTestRequired === 'Needed'
+              const qcMatch = qcList.find(
+                (q) =>
+                  q.grnNo === g.grnNo &&
+                  ((m.sku && q.sku === m.sku) || (m.batchNo && q.batchNo === m.batchNo))
+              )
+              const isQcPassed =
+                qcMatch && (qcMatch.status === 'Passed' || (qcMatch.status || '').includes('Pass'))
+              const isQcFailed =
+                qcMatch && (qcMatch.status?.includes('Fail') || qcMatch.status?.includes('Reject'))
+
+              if ((needsLab && !isQcPassed) || m.rejectedQty > 0 || g.status === 'HOLD' || g.status === 'QC_PENDING') {
                 items.push({
-                  id: `GRN-${g._id}-${grnCounter++}`,
-                  refNo: `HLD-2026-0${50 + grnCounter}`,
-                  productName: m.productName,
-                  sku: m.sku || 'SKU-GEN-01',
-                  batchNo: m.batchNo || `BTH-${g.grnNo?.slice(-4) || '2026'}`,
-                  shadeId: g.shade || 'SH01',
-                  location: `${g.shade || 'SH01'}-Bay-A`,
-                  baseQty: m.rejectedQty || m.packageQty || 50,
-                  baseUnit: m.packagingUnit || 'Units',
-                  packQty: 5,
-                  packUnit: 'Packs',
-                  unitsPerPack: 10,
-                  reason: 'Lab Testing / QC Sampling In-Progress',
-                  labStatus: 'Under Testing',
+                  id: `GRN-${g._id}-${idx}`,
+                  refNo: `${g.grnNo}`,
+                  productName: m.productName || m.name || m.sku,
+                  sku: m.sku || '—',
+                  batchNo: m.batchNo || '—',
+                  shadeId: g.shade ? g.shade.split(' ')[0] : 'SH-01',
+                  location: m.location || g.shade || 'Dock Staging',
+                  baseQty: Number(m.totalBaseQty) || Number(m.packageQty) || 1,
+                  baseUnit: m.minUnit || m.baseUnit || m.packagingUnit || 'Units',
+                  packQty: Number(m.packageQty) || 1,
+                  packUnit: m.maxUnit || m.packagingUnit || 'Carton',
+                  unitsPerPack: Number(m.conversionRatio) || Number(m.packSize) || 1,
+                  expiryDate: m.expiryDate || '',
+                  reason: isQcFailed ? 'Failed Lab Test' : 'Lab Testing Pending (Awaiting Clearance)',
+                  labStatus: isQcFailed ? 'Failed' : qcMatch ? 'Under Testing' : 'Pending Lab Test',
                   holdDate: new Date(g.createdAt || Date.now()).toLocaleDateString('en-IN', {
                     day: '2-digit',
                     month: 'short',
                     year: 'numeric',
                   }),
-                  expectedRelease: '24-48 Hours',
-                  status: 'On Hold',
-                  officer: 'Priya Patel (QC Lead)',
-                  remarks: 'Quarantined pending full chemical and moisture laboratory assay.',
+                  expectedRelease: 'Pending Lab Test',
+                  status: isQcFailed ? 'Quarantine' : 'On Hold',
+                  officer: g.receivedBy || 'Warehouse Admin',
+                  remarks: `Inwarded via ${g.grnNo} — Lab Test Required before dispatch.`,
                 })
               }
             })
@@ -229,11 +245,7 @@ export default function HoldStock() {
         })
       }
 
-      if (items.length > 0) {
-        setHoldItems(items)
-      } else {
-        setHoldItems(FALLBACK_HOLDS)
-      }
+      setHoldItems(items)
     } catch {
       triggerToast('Error loading hold stock records from database')
     } finally {
@@ -554,7 +566,7 @@ export default function HoldStock() {
               </span>
             </div>
             <p className="text-xs text-slate-500 font-medium mt-1 max-w-2xl">
-              Lock unverified batches awaiting lab test clearance, failed QC runs, or damaged goods from dispatch.
+              Lock unverified stock items awaiting lab test clearance, failed QC runs, or damaged goods from dispatch.
             </p>
           </div>
         </div>
@@ -595,9 +607,9 @@ export default function HoldStock() {
             <Lock className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs font-semibold text-slate-500">Batches on Hold</p>
+            <p className="text-xs font-semibold text-slate-500">Items on Hold</p>
             <h3 className="text-xl font-bold text-amber-700 leading-tight mt-0.5">
-              {stats.onHoldCount} Batches
+              {stats.onHoldCount} Items
             </h3>
             <p className="text-[11px] text-amber-600 font-medium">Locked from outward gate</p>
           </div>
@@ -610,7 +622,7 @@ export default function HoldStock() {
           <div>
             <p className="text-xs font-semibold text-slate-500">Awaiting Lab Results</p>
             <h3 className="text-xl font-bold text-blue-700 leading-tight mt-0.5">
-              {holdItems.filter((i) => i.labStatus === 'Under Testing' || i.labStatus === 'Pending Lab Test').length} Batches
+              {holdItems.filter((i) => i.labStatus === 'Under Testing' || i.labStatus === 'Pending Lab Test').length} Items
             </h3>
             <p className="text-[11px] text-blue-600 font-medium">In quality testing</p>
           </div>
@@ -623,7 +635,7 @@ export default function HoldStock() {
           <div>
             <p className="text-xs font-semibold text-slate-500">Quarantine Zone</p>
             <h3 className="text-xl font-bold text-rose-700 leading-tight mt-0.5">
-              {stats.quarantineCount} Batches
+              {stats.quarantineCount} Items
             </h3>
             <p className="text-[11px] text-rose-600 font-medium">Failed QC / Damaged</p>
           </div>
@@ -634,7 +646,7 @@ export default function HoldStock() {
             <Unlock className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs font-semibold text-slate-500">Released Batches</p>
+            <p className="text-xs font-semibold text-slate-500">Released Items</p>
             <h3 className="text-xl font-bold text-emerald-700 leading-tight mt-0.5">
               {stats.releasedCount} Released
             </h3>
@@ -742,7 +754,7 @@ export default function HoldStock() {
                 setSearchKeyword(e.target.value)
                 setCurrentPage(1)
               }}
-              placeholder="Search hold ref (HLD-...), product name, batch number, storage location, or officer..."
+              placeholder="Search hold ref (HLD-...), product name, storage location, or officer..."
               className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-10 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white transition"
             />
             {searchKeyword && (
@@ -802,7 +814,7 @@ export default function HoldStock() {
                 <th className="py-3 px-4 text-center w-24">Actions</th>
                 <th className="py-3 px-4 w-12 text-center">#</th>
                 <th className="py-3 px-4 min-w-[130px]">Hold Ref &amp; Date</th>
-                <th className="py-3 px-4 min-w-[190px]">Product &amp; Batch</th>
+                <th className="py-3 px-4 min-w-[190px]">Product &amp; SKU</th>
                 <th className="py-3 px-4 min-w-[130px]">Storage Location</th>
                 <th className="py-3 px-4 min-w-[120px] text-right">Held Base Units</th>
                 <th className="py-3 px-4 min-w-[120px] text-right">Packaging Eqv</th>
@@ -854,7 +866,7 @@ export default function HoldStock() {
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-bold text-slate-900">{row.productName}</div>
-                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">{row.sku} • {row.batchNo}</div>
+                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">{row.sku}</div>
                       <div className="text-[10px] text-slate-500 font-mono mt-0.5">
                         EXP: {getEslInfo(row).expiryFormatted} <span className="text-indigo-600 font-semibold font-sans">({getEslInfo(row).eslText})</span>
                       </div>
@@ -1049,27 +1061,15 @@ export default function HoldStock() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Product Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={newHold.productName}
-                    onChange={(e) => setNewHold({ ...newHold, productName: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Batch Number *</label>
-                  <input
-                    type="text"
-                    required
-                    value={newHold.batchNo}
-                    onChange={(e) => setNewHold({ ...newHold, batchNo: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  />
-                </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Product Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={newHold.productName}
+                  onChange={(e) => setNewHold({ ...newHold, productName: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
               </div>
 
               <div className="grid grid-cols-3 gap-3">

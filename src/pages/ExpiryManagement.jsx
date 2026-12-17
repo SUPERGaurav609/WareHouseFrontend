@@ -441,15 +441,14 @@ export default function ExpiryManagement() {
     triggerToast('Expiry audit register exported successfully as CSV.')
   }
 
-  // Dropdown Categories
-  const categoryOptions = [
-    { value: 'ALL', label: 'All Categories' },
-    { value: 'Food & Grains', label: 'Food & Grains' },
-    { value: 'Chemicals & Paints', label: 'Chemicals & Paints' },
-    { value: 'Medical & Healthcare', label: 'Medical & Healthcare' },
-    { value: 'Industrial Supplies', label: 'Industrial Supplies' },
-    { value: 'Electronics & Spares', label: 'Electronics & Spares' },
-  ]
+  // Dynamic Dropdown Categories from live expiryList
+  const categoryOptions = useMemo(() => {
+    const cats = Array.from(new Set(expiryList.map((item) => item.category).filter(Boolean)))
+    return [
+      { value: 'ALL', label: 'All Categories' },
+      ...cats.map((c) => ({ value: c, label: c })),
+    ]
+  }, [expiryList])
 
   const actionOptions = [
     { value: 'ALL', label: 'All Quarantine Status' },
@@ -539,7 +538,7 @@ export default function ExpiryManagement() {
         {/* Expired Stock */}
         <div className="bg-white rounded-2xl p-4 shadow-xs border border-rose-200/80 flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-500">Expired Batches</p>
+            <p className="text-xs font-semibold text-slate-500">Expired Items</p>
             <h3 className="text-2xl font-black text-rose-600 leading-tight mt-0.5">
               {stats.expiredCount}
             </h3>
@@ -587,7 +586,7 @@ export default function ExpiryManagement() {
             <h3 className="text-2xl font-black text-slate-900 leading-tight mt-0.5 font-mono">
               {stats.atRiskQty.toLocaleString()} Units
             </h3>
-            <p className="text-[11px] text-slate-500 font-medium">Batches expiring in &le; 60 days</p>
+            <p className="text-[11px] text-slate-500 font-medium">Items expiring in &le; 60 days</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
             <ShieldAlert className="w-5 h-5" />
@@ -596,7 +595,7 @@ export default function ExpiryManagement() {
       </div>
 
       {/* Main Full-Width Expiry Monitoring Table */}
-      <div className="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-visible">
         {/* Filter Tabs & Toolbar */}
         <div className="p-4 sm:p-5 border-b border-slate-100 space-y-3.5">
           {/* Status Tabs */}
@@ -611,7 +610,7 @@ export default function ExpiryManagement() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                All Batches ({expiryList.length})
+                All Items ({expiryList.length})
               </button>
               <button
                 type="button"
@@ -692,7 +691,7 @@ export default function ExpiryManagement() {
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
               <input
                 type="text"
-                placeholder="Search SKU, Product, Batch, Bin..."
+                placeholder="Search SKU, Product, Bin..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white"
@@ -750,7 +749,7 @@ export default function ExpiryManagement() {
             <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
               <tr>
                 <th className="py-3.5 px-4 text-center w-28">Actions</th>
-                <th className="py-3.5 px-4 min-w-[125px]">Batch / SKU</th>
+                <th className="py-3.5 px-4 min-w-[125px]">SKU</th>
                 <th className="py-3.5 px-4 min-w-[220px]">Product Description</th>
                 <th className="py-3.5 px-4 min-w-[140px]">Bin Location</th>
                 <th className="py-3.5 px-4 min-w-[140px]">Expiry Date / ESL</th>
@@ -765,7 +764,7 @@ export default function ExpiryManagement() {
                 <tr>
                   <td colSpan="9" className="py-12 text-center text-slate-400 text-xs">
                     <Clock className="w-8 h-8 mx-auto mb-2 text-slate-300 stroke-1" />
-                    No stock batches matched the selected expiry filter criteria.
+                    No stock items matched the selected expiry filter criteria.
                   </td>
                 </tr>
               ) : (
@@ -915,7 +914,7 @@ export default function ExpiryManagement() {
         {/* Footer info summary */}
         <div className="p-4 bg-slate-50/80 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-medium">
           <div>
-            Showing <strong>{filteredList.length}</strong> of <strong>{expiryList.length}</strong> inventory batches
+            Showing <strong>{filteredList.length}</strong> of <strong>{expiryList.length}</strong> inventory items
           </div>
           <div className="flex items-center gap-3 text-[11px]">
             <span className="flex items-center gap-1">
@@ -1088,12 +1087,12 @@ export default function ExpiryManagement() {
 
             <form onSubmit={handleDisposeSubmit} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Select Expired / Critical Batch *</label>
+                <label className="block font-bold text-slate-700 mb-1">Select Expired / Critical Item *</label>
                 <CustomSelect
                   value={formBatchId}
                   onChange={(val) => setFormBatchId(val)}
                   options={disposalBatchOptions}
-                  placeholder="-- Search & Choose Batch to Scrap / Write Off --"
+                  placeholder="-- Search & Choose Item to Scrap / Write Off --"
                   zIndexClass="z-30"
                 />
 

@@ -448,7 +448,7 @@ export default function DamageRejection() {
   const statusOptions = [
     { value: 'ALL', label: 'All Quarantine Statuses' },
     { value: 'Moved to Hold', label: 'Moved to Hold Stock' },
-    { value: 'Lab Rejected', label: 'Lab Rejected Batches' },
+    { value: 'Lab Rejected', label: 'Lab Rejected Items' },
     { value: 'Under Review', label: 'Under Review' },
   ]
 
@@ -588,7 +588,7 @@ export default function DamageRejection() {
               <span className="text-2xl sm:text-3xl font-black text-rose-600 tracking-tight leading-none">
                 {stats.labRejections}
               </span>
-              <span className="text-xs font-bold text-slate-500">Batches</span>
+              <span className="text-xs font-bold text-slate-500">Items</span>
             </div>
             <div className="text-xs font-bold text-slate-800 mt-2 truncate">
               Lab QA Rejections
@@ -759,7 +759,7 @@ export default function DamageRejection() {
                 setSearchQuery(e.target.value)
                 setCurrentPage(1)
               }}
-              placeholder="Search case ref (DMG-...), product name, batch number, storage location, or auditor..."
+              placeholder="Search case ref (DMG-...), product name, storage location, or auditor..."
               className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-10 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white transition"
             />
             {searchQuery && (
@@ -819,7 +819,7 @@ export default function DamageRejection() {
                 <th className="py-3 px-4 text-center w-20">Actions</th>
                 <th className="py-3 px-4 w-12 text-center">#</th>
                 <th className="py-3 px-4 min-w-[130px]">Case Ref &amp; Date</th>
-                <th className="py-3 px-4 min-w-[190px]">Product &amp; Batch</th>
+                <th className="py-3 px-4 min-w-[190px]">Product &amp; SKU</th>
                 <th className="py-3 px-4 min-w-[130px]">Storage Location</th>
                 <th className="py-3 px-4 min-w-[150px]">Damage Classification</th>
                 <th className="py-3 px-4 min-w-[120px] text-right">Base Units Loss</th>
@@ -859,7 +859,6 @@ export default function DamageRejection() {
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-bold text-slate-900">{row.productName}</div>
-                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">{row.batchNo}</div>
                       <div className="text-[10px] text-slate-500 font-mono mt-0.5">
                         EXP: {getEslInfo(row).expiryFormatted} <span className="text-indigo-600 font-semibold font-sans">({getEslInfo(row).eslText})</span>
                       </div>
@@ -1054,27 +1053,15 @@ export default function DamageRejection() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Product Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={newCase.productName}
-                    onChange={(e) => setNewCase({ ...newCase, productName: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Batch Number *</label>
-                  <input
-                    type="text"
-                    required
-                    value={newCase.batchNo}
-                    onChange={(e) => setNewCase({ ...newCase, batchNo: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  />
-                </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Product Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={newCase.productName}
+                  onChange={(e) => setNewCase({ ...newCase, productName: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
               </div>
 
               <div className="grid grid-cols-3 gap-3">

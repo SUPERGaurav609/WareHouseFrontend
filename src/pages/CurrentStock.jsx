@@ -282,7 +282,7 @@ export default function CurrentStock() {
   // Handle Add Stock Submit — 100% PERSISTED TO BACKEND MONGODB
   const handleAddStockSubmit = async (e) => {
     e.preventDefault()
-    if (!newStock.productName || !newStock.sku || !newStock.batchNo) {
+    if (!newStock.productName || !newStock.sku) {
       triggerToast('Please complete all required fields.')
       return
     }
@@ -304,7 +304,7 @@ export default function CurrentStock() {
       row: newStock.row.trim().toUpperCase(),
       col: newStock.col.trim().toUpperCase(),
       binLocation: locCode,
-      batchNo: newStock.batchNo.trim().toUpperCase(),
+      batchNo: (newStock.batchNo || 'N/A').trim().toUpperCase(),
       expiryDate: newStock.expiryDate.trim(),
       labStatus: newStock.labStatus,
       reorderLevel: Number(newStock.reorderLevel) || 100,
@@ -504,7 +504,7 @@ export default function CurrentStock() {
               </span>
             </div>
             <p className="text-xs text-slate-500 font-medium mt-0.5 leading-relaxed">
-              Real-time MongoDB stock balances, dynamic batch tracking, bin allocations, and lab clearance status.
+              Real-time MongoDB stock balances, bin allocations, and lab clearance status.
             </p>
           </div>
         </div>
@@ -663,7 +663,7 @@ export default function CurrentStock() {
               </div>
               <div>
                 <h2 className="text-sm font-bold text-slate-800">Master Stock Registry</h2>
-                <p className="text-[11px] text-slate-500">Live MongoDB balances, batch numbers, and exact bin coordinates.</p>
+                <p className="text-[11px] text-slate-500">Live MongoDB balances and exact bin coordinates.</p>
               </div>
             </div>
 
@@ -702,7 +702,7 @@ export default function CurrentStock() {
                 setSearchQuery(e.target.value)
                 setCurrentPage(1)
               }}
-              placeholder="Search product name, SKU code, batch number, or bin coordinate..."
+              placeholder="Search product name, SKU code, or bin coordinate..."
               className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-10 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white transition"
             />
             {searchQuery && (
@@ -792,7 +792,6 @@ export default function CurrentStock() {
                 <th className="py-3 px-4 w-12 text-center">#</th>
                 <th className="py-3 px-4 min-w-[200px]">Product &amp; SKU</th>
                 <th className="py-3 px-4 min-w-[150px]">Storage Bin &amp; Shed</th>
-                <th className="py-3 px-4 min-w-[130px]">Batch No</th>
                 <th className="py-3 px-4 min-w-[130px] text-right">Available Stock</th>
                 <th className="py-3 px-4 min-w-[140px] text-right">Packaging Packs</th>
                 <th className="py-3 px-4 min-w-[120px] text-center">Lab QC Status</th>
@@ -879,9 +878,6 @@ export default function CurrentStock() {
                       <div className="text-[10px] text-slate-500 mt-1 truncate max-w-[150px]">
                         {row.shadeName}
                       </div>
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-bold text-slate-700">
-                      {row.batchNo}
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div>
@@ -1018,29 +1014,16 @@ export default function CurrentStock() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Category *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Grains & Pulses"
-                    value={newStock.category}
-                    onChange={(e) => setNewStock({ ...newStock, category: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Batch Number *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. BT-2026-GRN-101"
-                    value={newStock.batchNo}
-                    onChange={(e) => setNewStock({ ...newStock, batchNo: e.target.value.toUpperCase() })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  />
-                </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Category *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Grains & Pulses"
+                  value={newStock.category}
+                  onChange={(e) => setNewStock({ ...newStock, category: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
